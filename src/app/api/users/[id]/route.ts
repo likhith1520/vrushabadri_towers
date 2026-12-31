@@ -93,14 +93,8 @@ export async function PATCH(
     if (!name || !username) {
       return jsonError('Name and username are required.');
     }
-    if (targetRole === 'member' && (!flat || !billingMonth)) {
-      return jsonError('Flat and billing month are required for members.');
-    }
-    if (targetRole === 'member' && (!Number.isFinite(maintenanceAmount) || maintenanceAmount < 0)) {
-      return jsonError('Maintenance amount must be a valid non-negative number.');
-    }
-    if (targetRole === 'member' && !['Paid', 'Pending', 'Overdue'].includes(status)) {
-      return jsonError('Invalid payment status.');
+    if (targetRole === 'member' && !flat) {
+      return jsonError('Flat is required for resident users.');
     }
 
     const conflict = await query(

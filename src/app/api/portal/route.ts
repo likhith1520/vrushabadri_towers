@@ -8,6 +8,7 @@ import type {
   ConcernStatus,
   CorpusFund,
   Expense,
+  MaintenanceRecord,
   PaymentStatus,
   PortalUser,
   ServiceSchedule,
@@ -21,23 +22,45 @@ export async function GET() {
 
   const isAdmin = user.role === 'admin';
 
-  const [usersRes, concernsRes, expensesRes, corpusRes, workersRes, announcementsRes, servicesRes] =
-    await Promise.all([
+  const [
+    usersRes,
+    maintenanceRes,
+    concernsRes,
+    expensesRes,
+    corpusRes,
+    workersRes,
+    announcementsRes,
+    servicesRes,
+  ] = await Promise.all([
+    isAdmin
+      ? query<{
+          id: string;
+          name: string;
+          username: string;
+          role: UserRole;
+          flat: string;
+          maintenance_amount: number;
+          billing_month: string;
+          status: PaymentStatus;
+        }>(
+          `SELECT id, name, username, role, flat, maintenance_amount, billing_month, status
+           FROM users ORDER BY role ASC, flat ASC, name ASC`
+        )
+      : Promise.resolve({ rows: [] }),
+    query<{
+      id: string;
+      flat: string;
+      billing_month: string;
+      amount: number;
+      status: PaymentStatus;
+    }>(
       isAdmin
-        ? query<{
-            id: string;
-            name: string;
-            username: string;
-            role: UserRole;
-            flat: string;
-            maintenance_amount: number;
-            billing_month: string;
-            status: PaymentStatus;
-          }>(
-            `SELECT id, name, username, role, flat, maintenance_amount, billing_month, status
-             FROM users ORDER BY role ASC, flat ASC, name ASC`
-          )
-        : Promise.resolve({ rows: [] }),
+        ? `SELECT id, flat, billing_month, amount, status
+           FROM maintenance_records ORDER BY billing_month DESC, flat ASC, created_at DESC`
+        : `SELECT id, flat, billing_month, amount, status
+           FROM maintenance_records WHERE flat = $1 ORDER BY billing_month DESC, created_at DESC`,
+      isAdmin ? [] : [user.flat]
+    ),
       query<{
         id: string;
         user_id: string;
@@ -164,10 +187,19 @@ export async function GET() {
     nextDate: r.next_date,
   }));
 
+  const maintenanceRecords: MaintenanceRecord[] = maintenanceRes.rows.map((r) => ({
+    id: r.id,
+    flat: r.flat,
+    billingMonth: r.billing_month,
+    amount: Number(r.amount),
+    status: r.status,
+  }));
+
   return NextResponse.json({
     user,
     members,
     admins,
+    maintenanceRecords,
     concerns,
     expenses,
     corpusFund,

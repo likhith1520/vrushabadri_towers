@@ -9,6 +9,7 @@ import {
   ConcernDrawer,
   CorpusFundModal,
   ExpenseModal,
+  MaintenanceModal,
   MemberModal,
   PasswordModal,
   RequestModal,
@@ -21,6 +22,7 @@ import type {
   ConcernStatus,
   CorpusFund,
   Expense,
+  MaintenanceRecord,
   PaymentStatus,
   PortalUser,
   ServiceSchedule,
@@ -32,6 +34,7 @@ interface PortalData {
   user: PortalUser;
   members: PortalUser[];
   admins: PortalUser[];
+  maintenanceRecords: MaintenanceRecord[];
   concerns: Concern[];
   expenses: Expense[];
   corpusFund: CorpusFund;
@@ -56,6 +59,8 @@ export function PortalApp() {
   const [memberModalOpen, setMemberModalOpen] = useState(false);
   const [memberDefaultRole, setMemberDefaultRole] = useState<UserRole>('member');
   const [editingMember, setEditingMember] = useState<PortalUser | null>(null);
+  const [maintenanceModalOpen, setMaintenanceModalOpen] = useState(false);
+  const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceRecord | null>(null);
   const [corpusModalOpen, setCorpusModalOpen] = useState(false);
   const [passwordTargetUser, setPasswordTargetUser] = useState<PortalUser | null>(null);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
@@ -143,13 +148,11 @@ export function PortalApp() {
     if (!data || !isAdmin) return;
     const wb = XLSX.utils.book_new();
 
-    const maintRows = data.members.map((u) => ({
-      Flat: u.flat,
-      Member: u.name,
-      Username: u.username,
-      'Billing Month': u.billingMonth,
-      'Amount (INR)': u.maintenanceAmount,
-      Status: u.status,
+    const maintRows = data.maintenanceRecords.map((r) => ({
+      Flat: r.flat,
+      'Month / Year': formatMonth(r.billingMonth),
+      'Amount Paid (INR)': r.amount,
+      Status: r.status,
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(maintRows), 'Monthly Maintenance');
 
@@ -204,9 +207,10 @@ export function PortalApp() {
     return <LoginScreen onSuccess={fetchPortal} />;
   }
 
-  const totalCollected = data.members
+  const totalCollected = data.maintenanceRecords
     .filter((m) => m.status === 'Paid')
-    .reduce((sum, m) => sum + Number(m.maintenanceAmount || 0), 0);
+    .reduce((sum, m) => sum + Number(m.amount || 0), 0);
+  const latestUserPayment = data.maintenanceRecords[0] ?? null;
   const totalExpenses = data.expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
   const netBalance = totalCollected - totalExpenses;
   const openConcernsCount = data.concerns.filter((c) => c.status !== 'Resolved').length;
@@ -224,9 +228,21 @@ export function PortalApp() {
         { label: 'Open Concerns', value: String(openConcernsCount), sub: '' },
       ]
     : [
-        { label: 'Your Maintenance', value: formatINR(user.maintenanceAmount), sub: '' },
-        { label: 'Billing Month', value: formatMonth(user.billingMonth), sub: '' },
-        { label: 'Payment Status', value: user.status, sub: '' },
+        {
+          label: 'Latest Maintenance',
+          value: latestUserPayment ? formatINR(latestUserPayment.amount) : '₹0',
+          sub: `Flat ${user.flat}`,
+        },
+        {
+          label: 'Billing Month',
+          value: latestUserPayment ? formatMonth(latestUserPayment.billingMonth) : '—',
+          sub: '',
+        },
+        {
+          label: 'Payment Status',
+          value: latestUserPayment ? latestUserPayment.status : '—',
+          sub: '',
+        },
         {
           label: 'Corpus Fund',
           value: formatINR(data.corpusFund.amount),
@@ -379,121 +395,79 @@ export function PortalApp() {
               <h2 className="text-lg font-bold text-slate-900">Monthly Maintenance</h2>
               <p className="text-xs text-slate-500">
                 {isAdmin
-                  ? 'Manage apartment member accounts, billing months, amounts, and payment statuses.'
-                  : 'Read-only monthly maintenance summary for your flat.'}
+                  ? 'Record and manage monthly maintenance payments by flat.'
+                  : `Your monthly maintenance payment history for Flat ${user.flat}.`}
               </p>
             </div>
             {isAdmin && (
               <button
                 onClick={() => {
-                  setEditingMember(null);
-                  setMemberDefaultRole('member');
-                  setMemberModalOpen(true);
+                  setEditingMaintenance(null);
+                  setMaintenanceModalOpen(true);
                 }}
                 className="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
               >
-                + Add Member / Flat
+                + Add Maintenance
               </button>
             )}
           </div>
 
-          {!isAdmin ? (
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-slate-50 border border-slate-200 rounded-xl p-5">
-              <div>
-                <div className="text-xs text-slate-500">Flat</div>
-                <div className="text-base font-bold mt-0.5">{user.flat}</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-500">Billing Month</div>
-                <div className="text-base font-bold mt-0.5">{formatMonth(user.billingMonth)}</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-500">Amount</div>
-                <div className="text-base font-bold mt-0.5">{formatINR(user.maintenanceAmount)}</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-500">Status</div>
-                <div className="mt-1">
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                      user.status === 'Paid'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : user.status === 'Pending'
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-rose-100 text-rose-800'
-                    }`}
-                  >
-                    {user.status}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
-                    <th className="py-2.5 px-3">Flat</th>
-                    <th className="py-2.5 px-3">Member</th>
-                    <th className="py-2.5 px-3">Username</th>
-                    <th className="py-2.5 px-3">Month</th>
-                    <th className="py-2.5 px-3">Amount</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                  <th className="py-2.5 px-3">Flat</th>
+                  <th className="py-2.5 px-3">Month / Year</th>
+                  <th className="py-2.5 px-3">Amount Paid</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  {isAdmin && <th className="py-2.5 px-3 text-right">Actions</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.maintenanceRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={isAdmin ? 5 : 4} className="py-6 text-center text-slate-400 text-xs">
+                      {isAdmin
+                        ? 'No maintenance payments recorded yet. Click "+ Add Maintenance" to add one.'
+                        : `No maintenance payments recorded for Flat ${user.flat} yet.`}
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.members.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-6 text-center text-slate-400 text-xs">
-                        No apartment members added yet. Click &ldquo;+ Add Member / Flat&rdquo; to create one.
-                      </td>
-                    </tr>
-                  ) : (
-                    data.members.map((m) => {
-                      const badge =
-                        m.status === 'Paid'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : m.status === 'Pending'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-rose-100 text-rose-800';
-                      return (
-                        <tr key={m.id}>
-                          <td className="py-2.5 px-3 font-semibold">{m.flat}</td>
-                          <td className="py-2.5 px-3">{m.name}</td>
-                          <td className="py-2.5 px-3 text-slate-500">{m.username}</td>
-                          <td className="py-2.5 px-3">{formatMonth(m.billingMonth)}</td>
-                          <td className="py-2.5 px-3 font-semibold">
-                            {formatINR(m.maintenanceAmount)}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${badge}`}>
-                              {m.status}
-                            </span>
-                          </td>
+                ) : (
+                  data.maintenanceRecords.map((r) => {
+                    const badge =
+                      r.status === 'Paid'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : r.status === 'Pending'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800';
+                    return (
+                      <tr key={r.id}>
+                        <td className="py-2.5 px-3 font-semibold">{r.flat}</td>
+                        <td className="py-2.5 px-3">{formatMonth(r.billingMonth)}</td>
+                        <td className="py-2.5 px-3 font-semibold">{formatINR(r.amount)}</td>
+                        <td className="py-2.5 px-3">
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${badge}`}>
+                            {r.status}
+                          </span>
+                        </td>
+                        {isAdmin && (
                           <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
                             <button
                               onClick={() => {
-                                setEditingMember(m);
-                                setMemberModalOpen(true);
+                                setEditingMaintenance(r);
+                                setMaintenanceModalOpen(true);
                               }}
                               className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-medium cursor-pointer"
                             >
                               Edit
                             </button>
                             <button
-                              onClick={() => setPasswordTargetUser(m)}
-                              className="px-2.5 py-1 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium cursor-pointer"
-                            >
-                              Reset
-                            </button>
-                            <button
                               onClick={async () => {
-                                if (!confirm('Delete this apartment member?')) return;
+                                if (!confirm('Delete this maintenance record?')) return;
                                 try {
-                                  await apiRequest(`/api/users/${m.id}`, { method: 'DELETE' });
+                                  await apiRequest(`/api/maintenance/${r.id}`, { method: 'DELETE' });
                                   await fetchPortal();
-                                  showToast('Member deleted.');
+                                  showToast('Maintenance record deleted.');
                                 } catch (e) {
                                   showToast((e as Error).message);
                                 }
@@ -503,36 +477,48 @@ export function PortalApp() {
                               Delete
                             </button>
                           </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+                        )}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        {/* Admin Accounts (Admin only) */}
+        {/* User & Admin Accounts (Admin only) */}
         {isAdmin && (
           <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Admin Accounts</h2>
+                <h2 className="text-lg font-bold text-slate-900">User &amp; Admin Accounts</h2>
                 <p className="text-xs text-slate-500">
-                  Manage committee admin accounts (separate from flat resident billing).
+                  Create and manage resident users and committee admins.
                 </p>
               </div>
-              <button
-                onClick={() => {
-                  setEditingMember(null);
-                  setMemberDefaultRole('admin');
-                  setMemberModalOpen(true);
-                }}
-                className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-              >
-                + Add Admin
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => {
+                    setEditingMember(null);
+                    setMemberDefaultRole('member');
+                    setMemberModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  + Add User
+                </button>
+                <button
+                  onClick={() => {
+                    setEditingMember(null);
+                    setMemberDefaultRole('admin');
+                    setMemberModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                >
+                  + Add Admin
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
@@ -540,30 +526,43 @@ export function PortalApp() {
                   <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
                     <th className="py-2.5 px-3">Name</th>
                     <th className="py-2.5 px-3">Username</th>
-                    <th className="py-2.5 px-3">Office / Designation</th>
+                    <th className="py-2.5 px-3">Role</th>
+                    <th className="py-2.5 px-3">Flat / Office</th>
                     <th className="py-2.5 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.admins.map((a) => {
-                    const isSelf = a.id === user.id;
+                  {[...data.admins, ...data.members].map((acc) => {
+                    const isSelf = acc.id === user.id;
+                    const isAccAdmin = acc.role === 'admin';
                     return (
-                      <tr key={a.id}>
+                      <tr key={acc.id}>
                         <td className="py-2.5 px-3 font-semibold">
-                          {a.name}
+                          {acc.name}
                           {isSelf && (
                             <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">
                               You
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-500">{a.username}</td>
-                        <td className="py-2.5 px-3">{a.flat || 'Office'}</td>
+                        <td className="py-2.5 px-3 text-slate-500">{acc.username}</td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              isAccAdmin
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-teal-50 text-teal-800 border border-teal-200'
+                            }`}
+                          >
+                            {isAccAdmin ? 'ADMIN' : 'USER'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3">{acc.flat || 'Office'}</td>
                         <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
                           <button
                             onClick={() => {
-                              setEditingMember(a);
-                              setMemberDefaultRole('admin');
+                              setEditingMember(acc);
+                              setMemberDefaultRole(acc.role);
                               setMemberModalOpen(true);
                             }}
                             className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-medium cursor-pointer"
@@ -571,7 +570,7 @@ export function PortalApp() {
                             Edit
                           </button>
                           <button
-                            onClick={() => setPasswordTargetUser(a)}
+                            onClick={() => setPasswordTargetUser(acc)}
                             className="px-2.5 py-1 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium cursor-pointer"
                           >
                             Reset
@@ -579,11 +578,11 @@ export function PortalApp() {
                           {!isSelf && (
                             <button
                               onClick={async () => {
-                                if (!confirm('Delete this admin account?')) return;
+                                if (!confirm(`Delete this ${isAccAdmin ? 'admin' : 'user'} account?`)) return;
                                 try {
-                                  await apiRequest(`/api/users/${a.id}`, { method: 'DELETE' });
+                                  await apiRequest(`/api/users/${acc.id}`, { method: 'DELETE' });
                                   await fetchPortal();
-                                  showToast('Admin deleted.');
+                                  showToast('Account deleted.');
                                 } catch (e) {
                                   showToast((e as Error).message);
                                 }
@@ -1064,9 +1063,6 @@ export function PortalApp() {
           flat: string;
           username: string;
           password?: string;
-          maintenanceAmount: number;
-          billingMonth: string;
-          status: PaymentStatus;
         }) => {
           try {
             if (payload.id) {
@@ -1074,15 +1070,48 @@ export function PortalApp() {
                 method: 'PATCH',
                 body: JSON.stringify(payload),
               });
-              showToast(payload.role === 'admin' ? 'Admin updated.' : 'Member updated.');
+              showToast(payload.role === 'admin' ? 'Admin updated.' : 'User updated.');
             } else {
               await apiRequest('/api/users', {
                 method: 'POST',
                 body: JSON.stringify(payload),
               });
-              showToast(payload.role === 'admin' ? 'Admin created.' : 'Member created.');
+              showToast(payload.role === 'admin' ? 'Admin created.' : 'User created.');
             }
             setMemberModalOpen(false);
+            await fetchPortal();
+          } catch (err) {
+            showToast((err as Error).message);
+          }
+        }}
+      />
+
+      <MaintenanceModal
+        open={maintenanceModalOpen}
+        editingRecord={editingMaintenance}
+        onClose={() => setMaintenanceModalOpen(false)}
+        onSave={async (payload: {
+          id?: string;
+          flat: string;
+          billingMonth: string;
+          amount: number;
+          status: PaymentStatus;
+        }) => {
+          try {
+            if (payload.id) {
+              await apiRequest(`/api/maintenance/${payload.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify(payload),
+              });
+              showToast('Maintenance record updated.');
+            } else {
+              await apiRequest('/api/maintenance', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+              });
+              showToast('Maintenance record added.');
+            }
+            setMaintenanceModalOpen(false);
             await fetchPortal();
           } catch (err) {
             showToast((err as Error).message);

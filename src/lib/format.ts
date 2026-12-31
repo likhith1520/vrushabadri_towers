@@ -1,3 +1,18 @@
+export const FLAT_OPTIONS = [
+  '101',
+  '102',
+  '103',
+  '201',
+  '202',
+  '203',
+  '301',
+  '302',
+  '303',
+  '401',
+  '402',
+  '403',
+] as const;
+
 export const CONCERN_CATEGORIES = [
   'Common Area',
   'Water Supply',

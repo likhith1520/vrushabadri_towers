@@ -69,3 +69,11 @@ export interface CorpusFund {
   note: string;
   updatedAt: string;
 }
+
+export interface MaintenanceRecord {
+  id: string;
+  flat: string;
+  billingMonth: string;
+  amount: number;
+  status: PaymentStatus;
+}

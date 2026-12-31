@@ -79,17 +79,11 @@ export async function POST(req: NextRequest) {
     if (!name || !username) {
       return jsonError('Name and username are required.');
     }
-    if (role === 'member' && (!flat || !billingMonth)) {
-      return jsonError('Flat and billing month are required for members.');
+    if (role === 'member' && !flat) {
+      return jsonError('Flat is required for resident users.');
     }
     if (password.length < 8 || password.length > 128) {
       return jsonError('Password must be between 8 and 128 characters.');
-    }
-    if (role === 'member' && (!Number.isFinite(maintenanceAmount) || maintenanceAmount < 0)) {
-      return jsonError('Maintenance amount must be a valid non-negative number.');
-    }
-    if (role === 'member' && !['Paid', 'Pending', 'Overdue'].includes(status)) {
-      return jsonError('Invalid payment status.');
     }
 
     const existing = await query(

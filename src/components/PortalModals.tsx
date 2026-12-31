@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { CONCERN_CATEGORIES } from '@/lib/format';
+import { CONCERN_CATEGORIES, FLAT_OPTIONS } from '@/lib/format';
 import type {
   Announcement,
   Concern,
   ConcernStatus,
   CorpusFund,
+  MaintenanceRecord,
   PaymentStatus,
   PortalUser,
   ServiceSchedule,
@@ -328,7 +329,7 @@ export function ConcernDrawer({
   );
 }
 
-/* 3. MEMBER / ADMIN ACCOUNT MODAL */
+/* 3. USER / ADMIN ACCOUNT MODAL */
 export function MemberModal({
   open,
   editingMember,
@@ -347,19 +348,13 @@ export function MemberModal({
     flat: string;
     username: string;
     password?: string;
-    maintenanceAmount: number;
-    billingMonth: string;
-    status: PaymentStatus;
   }) => Promise<void>;
 }) {
   const [role, setRole] = useState<UserRole>(defaultRole);
   const [name, setName] = useState('');
-  const [flat, setFlat] = useState('');
+  const [flat, setFlat] = useState<string>(FLAT_OPTIONS[0]);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [maintenanceAmount, setMaintenanceAmount] = useState('3500');
-  const [billingMonth, setBillingMonth] = useState('2026-12');
-  const [status, setStatus] = useState<PaymentStatus>('Pending');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -367,21 +362,15 @@ export function MemberModal({
     if (editingMember) {
       setRole(editingMember.role);
       setName(editingMember.name);
-      setFlat(editingMember.flat);
+      setFlat(editingMember.flat || (editingMember.role === 'admin' ? 'Office' : FLAT_OPTIONS[0]));
       setUsername(editingMember.username);
       setPassword('');
-      setMaintenanceAmount(String(editingMember.maintenanceAmount));
-      setBillingMonth(editingMember.billingMonth || new Date().toISOString().slice(0, 7));
-      setStatus(editingMember.status);
     } else {
       setRole(defaultRole);
       setName('');
-      setFlat(defaultRole === 'admin' ? 'Office' : '');
+      setFlat(defaultRole === 'admin' ? 'Office' : FLAT_OPTIONS[0]);
       setUsername('');
       setPassword('');
-      setMaintenanceAmount('3500');
-      setBillingMonth(new Date().toISOString().slice(0, 7));
-      setStatus('Paid');
     }
   }, [open, editingMember, defaultRole]);
 
@@ -397,12 +386,9 @@ export function MemberModal({
         id: editingMember?.id,
         role,
         name: name.trim(),
-        flat: isRoleAdmin ? flat.trim() || 'Office' : flat.trim(),
+        flat: isRoleAdmin ? flat.trim() || 'Office' : flat,
         username: username.trim(),
         password: editingMember ? undefined : password,
-        maintenanceAmount: isRoleAdmin ? 0 : Number(maintenanceAmount),
-        billingMonth: isRoleAdmin ? '' : billingMonth,
-        status: isRoleAdmin ? 'Paid' : status,
       });
     } finally {
       setSaving(false);
@@ -417,10 +403,10 @@ export function MemberModal({
             {editingMember
               ? isRoleAdmin
                 ? 'Edit Admin Account'
-                : 'Edit Member & Maintenance'
+                : 'Edit Resident User'
               : isRoleAdmin
-              ? 'Create New Admin Account'
-              : 'Add Apartment Member'}
+              ? 'Create Admin Account'
+              : 'Create Resident User'}
           </h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
             &times;
@@ -434,12 +420,14 @@ export function MemberModal({
               onChange={(e) => {
                 const nextRole = e.target.value as UserRole;
                 setRole(nextRole);
-                if (nextRole === 'admin' && !flat) setFlat('Office');
-                if (nextRole === 'member' && flat === 'Office') setFlat('');
+                if (nextRole === 'admin') setFlat('Office');
+                if (nextRole === 'member' && !FLAT_OPTIONS.includes(flat as (typeof FLAT_OPTIONS)[number])) {
+                  setFlat(FLAT_OPTIONS[0]);
+                }
               }}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
             >
-              <option value="member">Resident / Member</option>
+              <option value="member">Resident / User</option>
               <option value="admin">Admin (Managing Committee)</option>
             </select>
           </div>
@@ -458,14 +446,28 @@ export function MemberModal({
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 {isRoleAdmin ? 'Office / Designation' : 'Flat / Apt'}
               </label>
-              <input
-                type="text"
-                required={!isRoleAdmin}
-                value={flat}
-                onChange={(e) => setFlat(e.target.value)}
-                placeholder={isRoleAdmin ? 'e.g. Office / Treasurer' : 'e.g. A-501'}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
+              {isRoleAdmin ? (
+                <input
+                  type="text"
+                  value={flat}
+                  onChange={(e) => setFlat(e.target.value)}
+                  placeholder="e.g. Office / Treasurer"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              ) : (
+                <select
+                  required
+                  value={flat}
+                  onChange={(e) => setFlat(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                >
+                  {FLAT_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -494,43 +496,6 @@ export function MemberModal({
               </div>
             )}
           </div>
-          {!isRoleAdmin && (
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Amount (₹)</label>
-                <input
-                  type="number"
-                  min={0}
-                  required
-                  value={maintenanceAmount}
-                  onChange={(e) => setMaintenanceAmount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Month</label>
-                <input
-                  type="month"
-                  required
-                  value={billingMonth}
-                  onChange={(e) => setBillingMonth(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as PaymentStatus)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-                >
-                  <option value="Paid">Paid</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Overdue">Overdue</option>
-                </select>
-              </div>
-            </div>
-          )}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -544,7 +509,150 @@ export function MemberModal({
               disabled={saving}
               className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
             >
-              {saving ? 'Saving...' : isRoleAdmin ? 'Save Admin' : 'Save Member'}
+              {saving ? 'Saving...' : isRoleAdmin ? 'Save Admin' : 'Save User'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 3B. MONTHLY MAINTENANCE PAYMENT MODAL (NO USERNAME/PASSWORD) */
+export function MaintenanceModal({
+  open,
+  editingRecord,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  editingRecord: MaintenanceRecord | null;
+  onClose: () => void;
+  onSave: (payload: {
+    id?: string;
+    flat: string;
+    billingMonth: string;
+    amount: number;
+    status: PaymentStatus;
+  }) => Promise<void>;
+}) {
+  const [flat, setFlat] = useState<string>(FLAT_OPTIONS[0]);
+  const [billingMonth, setBillingMonth] = useState('2026-12');
+  const [amount, setAmount] = useState('3500');
+  const [status, setStatus] = useState<PaymentStatus>('Paid');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingRecord) {
+      setFlat(editingRecord.flat);
+      setBillingMonth(editingRecord.billingMonth);
+      setAmount(String(editingRecord.amount));
+      setStatus(editingRecord.status);
+    } else {
+      setFlat(FLAT_OPTIONS[0]);
+      setBillingMonth(new Date().toISOString().slice(0, 7));
+      setAmount('3500');
+      setStatus('Paid');
+    }
+  }, [open, editingRecord]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave({
+        id: editingRecord?.id,
+        flat,
+        billingMonth,
+        amount: Number(amount),
+        status,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">
+            {editingRecord ? 'Edit Monthly Maintenance' : 'Add Monthly Maintenance'}
+          </h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Flat</label>
+              <select
+                required
+                value={flat}
+                onChange={(e) => setFlat(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                {FLAT_OPTIONS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Month &amp; Year</label>
+              <input
+                type="month"
+                required
+                value={billingMonth}
+                onChange={(e) => setBillingMonth(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Amount Paid (₹)</label>
+              <input
+                type="number"
+                min={0}
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as PaymentStatus)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="Paid">Paid</option>
+                <option value="Pending">Pending</option>
+                <option value="Overdue">Overdue</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              {saving ? 'Saving...' : 'Save Maintenance'}
             </button>
           </div>
         </form>
