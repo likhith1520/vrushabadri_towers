@@ -63,3 +63,9 @@ export interface ServiceSchedule {
   frequency: string;
   nextDate: string;
 }
+
+export interface CorpusFund {
+  amount: number;
+  note: string;
+  updatedAt: string;
+}

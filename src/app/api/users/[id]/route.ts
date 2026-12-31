@@ -62,22 +62,48 @@ export async function PATCH(
       });
     }
 
-    // Admin member details edit
+    // Admin user details edit (member or admin)
     if (user.role !== 'admin') {
       return jsonError('Forbidden', 403);
     }
 
-    const name = String(body?.name ?? '').trim();
-    const flat = String(body?.flat ?? '').trim();
-    const username = String(body?.username ?? '').trim().toLowerCase();
-    const maintenanceAmount = Number(body?.maintenanceAmount ?? 0);
-    const billingMonth = String(body?.billingMonth ?? '').trim();
-    const status = (body?.status ?? 'Pending') as PaymentStatus;
+    const existingRes = await query<{ role: UserRole }>(
+      `SELECT role FROM users WHERE id = $1 LIMIT 1`,
+      [id]
+    );
+    const targetRow = existingRes.rows[0];
+    if (!targetRow) return jsonError('User not found.', 404);
 
-    if (!name || !flat || !username || !billingMonth) {
-      return jsonError('All member fields are required.');
+    const targetRole: UserRole =
+      body?.role === 'admin' || body?.role === 'member' ? body.role : targetRow.role;
+
+    if (id === user.id && targetRole !== 'admin') {
+      return jsonError('You cannot remove your own admin role.', 400);
     }
-    if (!['Paid', 'Pending', 'Overdue'].includes(status)) {
+
+    const name = String(body?.name ?? '').trim();
+    const username = String(body?.username ?? '').trim().toLowerCase();
+    const flat =
+      targetRole === 'admin'
+        ? String(body?.flat ?? '').trim() || 'Office'
+        : String(body?.flat ?? '').trim();
+    const maintenanceAmount =
+      targetRole === 'admin' ? 0 : Number(body?.maintenanceAmount ?? 0);
+    const billingMonth =
+      targetRole === 'admin' ? '' : String(body?.billingMonth ?? '').trim();
+    const status: PaymentStatus =
+      targetRole === 'admin' ? 'Paid' : ((body?.status ?? 'Pending') as PaymentStatus);
+
+    if (!name || !username) {
+      return jsonError('Name and username are required.');
+    }
+    if (targetRole === 'member' && (!flat || !billingMonth)) {
+      return jsonError('Flat and billing month are required for members.');
+    }
+    if (targetRole === 'member' && (!Number.isFinite(maintenanceAmount) || maintenanceAmount < 0)) {
+      return jsonError('Maintenance amount must be a valid non-negative number.');
+    }
+    if (targetRole === 'member' && !['Paid', 'Pending', 'Overdue'].includes(status)) {
       return jsonError('Invalid payment status.');
     }
 
@@ -100,13 +126,13 @@ export async function PATCH(
       status: PaymentStatus;
     }>(
       `UPDATE users
-       SET name = $1, flat = $2, username = $3, maintenance_amount = $4, billing_month = $5, status = $6
-       WHERE id = $7 AND role = 'member'
+       SET name = $1, flat = $2, username = $3, role = $4, maintenance_amount = $5, billing_month = $6, status = $7
+       WHERE id = $8
        RETURNING id, name, username, role, flat, maintenance_amount, billing_month, status`,
-      [name, flat, username, maintenanceAmount, billingMonth, status, id]
+      [name, flat, username, targetRole, maintenanceAmount, billingMonth, status, id]
     );
 
-    if (updated.rowCount === 0) return jsonError('Member not found.', 404);
+    if (updated.rowCount === 0) return jsonError('User not found.', 404);
     const r = updated.rows[0];
     return NextResponse.json({
       user: {
@@ -127,9 +153,12 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const originError = verifySameOrigin(req);
+  if (originError) return originError;
+
   const { user, error } = await requireAdmin();
   if (error) return error;
 
@@ -138,12 +167,9 @@ export async function DELETE(
     return jsonError('Cannot delete your own admin account.', 400);
   }
 
-  const res = await query(
-    `DELETE FROM users WHERE id = $1 AND role = 'member'`,
-    [id]
-  );
+  const res = await query(`DELETE FROM users WHERE id = $1`, [id]);
   if (res.rowCount === 0) {
-    return jsonError('Member not found.', 404);
+    return jsonError('User not found.', 404);
   }
   return NextResponse.json({ ok: true });
 }

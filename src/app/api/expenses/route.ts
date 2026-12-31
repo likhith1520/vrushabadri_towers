@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { jsonError, requireAdmin } from '@/lib/api-helpers';
+import { jsonError, requireAdmin, requireAuth } from '@/lib/api-helpers';
 import type { Expense } from '@/types/portal';
 
 export async function GET() {
-  const { error } = await requireAdmin();
+  const { error } = await requireAuth();
   if (error) return error;
 
   const res = await query<{

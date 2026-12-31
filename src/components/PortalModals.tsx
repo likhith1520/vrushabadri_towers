@@ -6,9 +6,11 @@ import type {
   Announcement,
   Concern,
   ConcernStatus,
+  CorpusFund,
   PaymentStatus,
   PortalUser,
   ServiceSchedule,
+  UserRole,
   Worker,
 } from '@/types/portal';
 
@@ -280,18 +282,21 @@ export function ConcernDrawer({
   );
 }
 
-/* 3. MEMBER MODAL */
+/* 3. MEMBER / ADMIN ACCOUNT MODAL */
 export function MemberModal({
   open,
   editingMember,
+  defaultRole = 'member',
   onClose,
   onSave,
 }: {
   open: boolean;
   editingMember: PortalUser | null;
+  defaultRole?: UserRole;
   onClose: () => void;
   onSave: (payload: {
     id?: string;
+    role: UserRole;
     name: string;
     flat: string;
     username: string;
@@ -301,6 +306,7 @@ export function MemberModal({
     status: PaymentStatus;
   }) => Promise<void>;
 }) {
+  const [role, setRole] = useState<UserRole>(defaultRole);
   const [name, setName] = useState('');
   const [flat, setFlat] = useState('');
   const [username, setUsername] = useState('');
@@ -313,25 +319,29 @@ export function MemberModal({
   useEffect(() => {
     if (!open) return;
     if (editingMember) {
+      setRole(editingMember.role);
       setName(editingMember.name);
       setFlat(editingMember.flat);
       setUsername(editingMember.username);
       setPassword('');
       setMaintenanceAmount(String(editingMember.maintenanceAmount));
-      setBillingMonth(editingMember.billingMonth || '2026-12');
+      setBillingMonth(editingMember.billingMonth || new Date().toISOString().slice(0, 7));
       setStatus(editingMember.status);
     } else {
+      setRole(defaultRole);
       setName('');
-      setFlat('');
+      setFlat(defaultRole === 'admin' ? 'Office' : '');
       setUsername('');
       setPassword('');
       setMaintenanceAmount('3500');
       setBillingMonth(new Date().toISOString().slice(0, 7));
       setStatus('Paid');
     }
-  }, [open, editingMember]);
+  }, [open, editingMember, defaultRole]);
 
   if (!open) return null;
+
+  const isRoleAdmin = role === 'admin';
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -339,13 +349,14 @@ export function MemberModal({
     try {
       await onSave({
         id: editingMember?.id,
+        role,
         name: name.trim(),
-        flat: flat.trim(),
+        flat: isRoleAdmin ? flat.trim() || 'Office' : flat.trim(),
         username: username.trim(),
         password: editingMember ? undefined : password,
-        maintenanceAmount: Number(maintenanceAmount),
-        billingMonth,
-        status,
+        maintenanceAmount: isRoleAdmin ? 0 : Number(maintenanceAmount),
+        billingMonth: isRoleAdmin ? '' : billingMonth,
+        status: isRoleAdmin ? 'Paid' : status,
       });
     } finally {
       setSaving(false);
@@ -357,13 +368,35 @@ export function MemberModal({
       <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">
-            {editingMember ? 'Edit Member & Maintenance' : 'Add Apartment Member'}
+            {editingMember
+              ? isRoleAdmin
+                ? 'Edit Admin Account'
+                : 'Edit Member & Maintenance'
+              : isRoleAdmin
+              ? 'Create New Admin Account'
+              : 'Add Apartment Member'}
           </h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
             &times;
           </button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Account Type</label>
+            <select
+              value={role}
+              onChange={(e) => {
+                const nextRole = e.target.value as UserRole;
+                setRole(nextRole);
+                if (nextRole === 'admin' && !flat) setFlat('Office');
+                if (nextRole === 'member' && flat === 'Office') setFlat('');
+              }}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+            >
+              <option value="member">Resident / Member</option>
+              <option value="admin">Admin (Managing Committee)</option>
+            </select>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
@@ -376,13 +409,15 @@ export function MemberModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Flat / Apt</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                {isRoleAdmin ? 'Office / Designation' : 'Flat / Apt'}
+              </label>
               <input
                 type="text"
-                required
+                required={!isRoleAdmin}
                 value={flat}
                 onChange={(e) => setFlat(e.target.value)}
-                placeholder="e.g. A-501"
+                placeholder={isRoleAdmin ? 'e.g. Office / Treasurer' : 'e.g. A-501'}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
@@ -414,41 +449,43 @@ export function MemberModal({
               </div>
             )}
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Amount (₹)</label>
-              <input
-                type="number"
-                min={0}
-                required
-                value={maintenanceAmount}
-                onChange={(e) => setMaintenanceAmount(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
+          {!isRoleAdmin && (
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Amount (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={maintenanceAmount}
+                  onChange={(e) => setMaintenanceAmount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Month</label>
+                <input
+                  type="month"
+                  required
+                  value={billingMonth}
+                  onChange={(e) => setBillingMonth(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as PaymentStatus)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                >
+                  <option value="Paid">Paid</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Overdue">Overdue</option>
+                </select>
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Month</label>
-              <input
-                type="month"
-                required
-                value={billingMonth}
-                onChange={(e) => setBillingMonth(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as PaymentStatus)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-              >
-                <option value="Paid">Paid</option>
-                <option value="Pending">Pending</option>
-                <option value="Overdue">Overdue</option>
-              </select>
-            </div>
-          </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -462,7 +499,7 @@ export function MemberModal({
               disabled={saving}
               className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
             >
-              {saving ? 'Saving...' : 'Save Member'}
+              {saving ? 'Saving...' : isRoleAdmin ? 'Save Admin' : 'Save Member'}
             </button>
           </div>
         </form>
@@ -977,6 +1014,97 @@ export function ServiceModal({
               className="px-4 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
               Save Schedule
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 9. CORPUS FUND MODAL */
+export function CorpusFundModal({
+  open,
+  corpusFund,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  corpusFund: CorpusFund;
+  onClose: () => void;
+  onSubmit: (payload: { amount: number; note: string }) => Promise<void>;
+}) {
+  const [amount, setAmount] = useState('0');
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setAmount(String(corpusFund.amount ?? 0));
+    setNote(corpusFund.note ?? '');
+  }, [open, corpusFund]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSubmit({ amount: Number(amount), note: note.trim() });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Manage Corpus Fund</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Corpus Fund Balance (₹)
+            </label>
+            <input
+              type="number"
+              min={0}
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Note / Remarks (Optional)
+            </label>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Fixed deposit + reserve balance"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {saving ? 'Saving...' : 'Update Corpus Fund'}
             </button>
           </div>
         </form>

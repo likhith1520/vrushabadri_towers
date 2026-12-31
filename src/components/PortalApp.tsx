@@ -7,6 +7,7 @@ import { LoginScreen } from './LoginScreen';
 import {
   AnnouncementModal,
   ConcernDrawer,
+  CorpusFundModal,
   ExpenseModal,
   MemberModal,
   PasswordModal,
@@ -18,18 +19,22 @@ import type {
   Announcement,
   Concern,
   ConcernStatus,
+  CorpusFund,
   Expense,
   PaymentStatus,
   PortalUser,
   ServiceSchedule,
+  UserRole,
   Worker,
 } from '@/types/portal';
 
 interface PortalData {
   user: PortalUser;
   members: PortalUser[];
+  admins: PortalUser[];
   concerns: Concern[];
   expenses: Expense[];
+  corpusFund: CorpusFund;
   workers: Worker[];
   announcements: Announcement[];
   services: ServiceSchedule[];
@@ -49,7 +54,9 @@ export function PortalApp() {
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [activeDrawerId, setActiveDrawerId] = useState<string | null>(null);
   const [memberModalOpen, setMemberModalOpen] = useState(false);
+  const [memberDefaultRole, setMemberDefaultRole] = useState<UserRole>('member');
   const [editingMember, setEditingMember] = useState<PortalUser | null>(null);
+  const [corpusModalOpen, setCorpusModalOpen] = useState(false);
   const [passwordTargetUser, setPasswordTargetUser] = useState<PortalUser | null>(null);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [workerModalOpen, setWorkerModalOpen] = useState(false);
@@ -172,6 +179,15 @@ export function PortalApp() {
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(concernRows), 'Concerns');
 
+    const corpusRows = [
+      {
+        'Corpus Fund (INR)': data.corpusFund.amount,
+        Note: data.corpusFund.note || '—',
+        'Last Updated': data.corpusFund.updatedAt,
+      },
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(corpusRows), 'Corpus Fund');
+
     XLSX.writeFile(wb, 'VRUSHABADRI_TOWERS_Maintenance.xlsx');
     showToast('Excel workbook exported.');
   }
@@ -197,16 +213,26 @@ export function PortalApp() {
 
   const kpiCards = isAdmin
     ? [
-        { label: 'Collected Maintenance', value: formatINR(totalCollected) },
-        { label: 'Monthly Expenditures', value: formatINR(totalExpenses) },
-        { label: 'Net Balance', value: formatINR(netBalance) },
-        { label: 'Open Concerns', value: String(openConcernsCount) },
+        { label: 'Collected Maintenance', value: formatINR(totalCollected), sub: '' },
+        { label: 'Monthly Expenditures', value: formatINR(totalExpenses), sub: '' },
+        { label: 'Net Balance', value: formatINR(netBalance), sub: '' },
+        {
+          label: 'Corpus Fund',
+          value: formatINR(data.corpusFund.amount),
+          sub: data.corpusFund.note || `Updated ${data.corpusFund.updatedAt}`,
+        },
+        { label: 'Open Concerns', value: String(openConcernsCount), sub: '' },
       ]
     : [
-        { label: 'Your Maintenance', value: formatINR(user.maintenanceAmount) },
-        { label: 'Billing Month', value: formatMonth(user.billingMonth) },
-        { label: 'Payment Status', value: user.status },
-        { label: 'Your Open Concerns', value: String(openConcernsCount) },
+        { label: 'Your Maintenance', value: formatINR(user.maintenanceAmount), sub: '' },
+        { label: 'Billing Month', value: formatMonth(user.billingMonth), sub: '' },
+        { label: 'Payment Status', value: user.status, sub: '' },
+        {
+          label: 'Corpus Fund',
+          value: formatINR(data.corpusFund.amount),
+          sub: data.corpusFund.note || `Updated ${data.corpusFund.updatedAt}`,
+        },
+        { label: 'Your Open Concerns', value: String(openConcernsCount), sub: '' },
       ];
 
   return (
@@ -232,12 +258,10 @@ export function PortalApp() {
             <a href="#overviewSection" className="hover:text-teal-700">Overview</a>
             <a href="#maintenanceSection" className="hover:text-teal-700">Maintenance</a>
             <a href="#concernsSection" className="hover:text-teal-700">Concerns</a>
+            <a href="#expensesSection" className="hover:text-teal-700">Expenditures</a>
             <a href="#workersSection" className="hover:text-teal-700">Workers</a>
             <a href="#announcementsSection" className="hover:text-teal-700">Announcements</a>
             <a href="#scheduleSection" className="hover:text-teal-700">Schedule</a>
-            {isAdmin && (
-              <a href="#expensesSection" className="hover:text-teal-700">Expenditures</a>
-            )}
           </nav>
 
           <div className="flex items-center gap-2">
@@ -289,21 +313,30 @@ export function PortalApp() {
                 + Submit Private Concern
               </button>
               {isAdmin && (
-                <button
-                  onClick={exportToExcel}
-                  className="px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-semibold text-sm cursor-pointer"
-                >
-                  Export Excel (.xlsx)
-                </button>
+                <>
+                  <button
+                    onClick={() => setCorpusModalOpen(true)}
+                    className="px-4 py-2.5 rounded-xl bg-teal-800/80 hover:bg-teal-700 text-white border border-teal-400/30 font-semibold text-sm cursor-pointer"
+                  >
+                    Update Corpus Fund
+                  </button>
+                  <button
+                    onClick={exportToExcel}
+                    className="px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-semibold text-sm cursor-pointer"
+                  >
+                    Export Excel (.xlsx)
+                  </button>
+                </>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 mt-6">
             {kpiCards.map((c) => (
               <div key={c.label} className="bg-white/10 border border-white/15 rounded-xl p-4">
                 <div className="text-xs text-teal-200">{c.label}</div>
                 <div className="text-xl font-bold mt-1">{c.value}</div>
+                {c.sub && <div className="text-[11px] text-slate-300 mt-1 truncate">{c.sub}</div>}
               </div>
             ))}
           </div>
@@ -324,6 +357,7 @@ export function PortalApp() {
               <button
                 onClick={() => {
                   setEditingMember(null);
+                  setMemberDefaultRole('member');
                   setMemberModalOpen(true);
                 }}
                 className="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
@@ -449,6 +483,96 @@ export function PortalApp() {
           )}
         </section>
 
+        {/* Admin Accounts (Admin only) */}
+        {isAdmin && (
+          <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Admin Accounts</h2>
+                <p className="text-xs text-slate-500">
+                  Manage committee admin accounts (separate from flat resident billing).
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setEditingMember(null);
+                  setMemberDefaultRole('admin');
+                  setMemberModalOpen(true);
+                }}
+                className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              >
+                + Add Admin
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                    <th className="py-2.5 px-3">Name</th>
+                    <th className="py-2.5 px-3">Username</th>
+                    <th className="py-2.5 px-3">Office / Designation</th>
+                    <th className="py-2.5 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.admins.map((a) => {
+                    const isSelf = a.id === user.id;
+                    return (
+                      <tr key={a.id}>
+                        <td className="py-2.5 px-3 font-semibold">
+                          {a.name}
+                          {isSelf && (
+                            <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+                              You
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500">{a.username}</td>
+                        <td className="py-2.5 px-3">{a.flat || 'Office'}</td>
+                        <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
+                          <button
+                            onClick={() => {
+                              setEditingMember(a);
+                              setMemberDefaultRole('admin');
+                              setMemberModalOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-medium cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => setPasswordTargetUser(a)}
+                            className="px-2.5 py-1 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                          {!isSelf && (
+                            <button
+                              onClick={async () => {
+                                if (!confirm('Delete this admin account?')) return;
+                                try {
+                                  await apiRequest(`/api/users/${a.id}`, { method: 'DELETE' });
+                                  await fetchPortal();
+                                  showToast('Admin deleted.');
+                                } catch (e) {
+                                  showToast((e as Error).message);
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {/* Concerns */}
         <section id="concernsSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
@@ -566,48 +690,52 @@ export function PortalApp() {
           </div>
         </section>
 
-        {/* Admin Monthly Expenditures */}
-        {isAdmin && (
-          <section id="expensesSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">Monthly Expenditures</h2>
-                <p className="text-xs text-slate-500">
-                  Track building expenses, vendor bills, and net balance (Admin only).
-                </p>
-              </div>
+        {/* Monthly Expenditures (Visible to all users, managed by Admin) */}
+        <section id="expensesSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Monthly Expenditures</h2>
+              <p className="text-xs text-slate-500">
+                {isAdmin
+                  ? 'Track building expenses, vendor bills, and net balance.'
+                  : 'Transparent monthly building expenses and vendor bills.'}
+              </p>
+            </div>
+            {isAdmin && (
               <button
                 onClick={() => setExpenseModalOpen(true)}
                 className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
               >
                 + Add Expenditure
               </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
-                    <th className="py-2.5 px-3">Month</th>
-                    <th className="py-2.5 px-3">Category</th>
-                    <th className="py-2.5 px-3">Description</th>
-                    <th className="py-2.5 px-3">Amount (₹)</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+            )}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                  <th className="py-2.5 px-3">Month</th>
+                  <th className="py-2.5 px-3">Category</th>
+                  <th className="py-2.5 px-3">Description</th>
+                  <th className="py-2.5 px-3">Amount (₹)</th>
+                  {isAdmin && <th className="py-2.5 px-3 text-right">Actions</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.expenses.length === 0 ? (
+                  <tr>
+                    <td colSpan={isAdmin ? 5 : 4} className="py-4 text-center text-slate-400">
+                      No expenditures recorded.
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.expenses.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-4 text-center text-slate-400">
-                        No expenditures recorded.
-                      </td>
-                    </tr>
-                  ) : (
-                    data.expenses.map((e) => (
-                      <tr key={e.id}>
-                        <td className="py-2.5 px-3">{formatMonth(e.month)}</td>
-                        <td className="py-2.5 px-3 font-medium">{e.category}</td>
-                        <td className="py-2.5 px-3 text-slate-600">{e.description}</td>
-                        <td className="py-2.5 px-3 font-semibold">{formatINR(e.amount)}</td>
+                ) : (
+                  data.expenses.map((e) => (
+                    <tr key={e.id}>
+                      <td className="py-2.5 px-3">{formatMonth(e.month)}</td>
+                      <td className="py-2.5 px-3 font-medium">{e.category}</td>
+                      <td className="py-2.5 px-3 text-slate-600">{e.description}</td>
+                      <td className="py-2.5 px-3 font-semibold">{formatINR(e.amount)}</td>
+                      {isAdmin && (
                         <td className="py-2.5 px-3 text-right">
                           <button
                             onClick={async () => {
@@ -624,14 +752,14 @@ export function PortalApp() {
                             Delete
                           </button>
                         </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         {/* Workers & Announcements */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -896,9 +1024,11 @@ export function PortalApp() {
       <MemberModal
         open={memberModalOpen}
         editingMember={editingMember}
+        defaultRole={memberDefaultRole}
         onClose={() => setMemberModalOpen(false)}
         onSave={async (payload: {
           id?: string;
+          role: UserRole;
           name: string;
           flat: string;
           username: string;
@@ -913,16 +1043,35 @@ export function PortalApp() {
                 method: 'PATCH',
                 body: JSON.stringify(payload),
               });
-              showToast('Member updated.');
+              showToast(payload.role === 'admin' ? 'Admin updated.' : 'Member updated.');
             } else {
               await apiRequest('/api/users', {
                 method: 'POST',
                 body: JSON.stringify(payload),
               });
-              showToast('Member created.');
+              showToast(payload.role === 'admin' ? 'Admin created.' : 'Member created.');
             }
             setMemberModalOpen(false);
             await fetchPortal();
+          } catch (err) {
+            showToast((err as Error).message);
+          }
+        }}
+      />
+
+      <CorpusFundModal
+        open={corpusModalOpen}
+        corpusFund={data.corpusFund}
+        onClose={() => setCorpusModalOpen(false)}
+        onSubmit={async (payload) => {
+          try {
+            await apiRequest('/api/corpus-fund', {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+            setCorpusModalOpen(false);
+            await fetchPortal();
+            showToast('Corpus Fund updated.');
           } catch (err) {
             showToast((err as Error).message);
           }

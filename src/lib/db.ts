@@ -113,11 +113,29 @@ CREATE TABLE IF NOT EXISTS services (
   next_date TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS corpus_fund (
+  id TEXT PRIMARY KEY,
+  amount INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
 `;
 
 export async function initializeDatabase(): Promise<void> {
   const pool = getPool();
   await pool.query(SCHEMA_SQL);
+
+  // Ensure default corpus_fund row exists
+  const existingCorpus = await pool.query(
+    `SELECT id FROM corpus_fund WHERE id = 'main' LIMIT 1`
+  );
+  if (existingCorpus.rowCount === 0) {
+    await pool.query(
+      `INSERT INTO corpus_fund (id, amount, note, updated_at) VALUES ($1, $2, $3, $4)`,
+      ['main', 0, 'Initial building reserve', new Date().toISOString().slice(0, 10)]
+    );
+  }
 
   // Seed initial admin user from environment variables if not already present
   const adminUsername = process.env.INITIAL_ADMIN_USERNAME?.trim().toLowerCase();

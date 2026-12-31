@@ -46,8 +46,7 @@ export async function GET() {
   }>(
     `SELECT id, name, username, role, flat, maintenance_amount, billing_month, status
      FROM users
-     WHERE role = 'member'
-     ORDER BY flat ASC, name ASC`
+     ORDER BY role ASC, flat ASC, name ASC`
   );
 
   return NextResponse.json({ users: res.rows.map(mapUserRow) });
@@ -62,24 +61,34 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const role: UserRole = body?.role === 'admin' ? 'admin' : 'member';
     const name = String(body?.name ?? '').trim();
-    const flat = String(body?.flat ?? '').trim();
     const username = String(body?.username ?? '').trim().toLowerCase();
     const password = String(body?.password ?? '');
-    const maintenanceAmount = Number(body?.maintenanceAmount ?? 0);
-    const billingMonth = String(body?.billingMonth ?? '').trim();
-    const status = (body?.status ?? 'Pending') as PaymentStatus;
+    const flat =
+      role === 'admin'
+        ? String(body?.flat ?? '').trim() || 'Office'
+        : String(body?.flat ?? '').trim();
+    const maintenanceAmount =
+      role === 'admin' ? 0 : Number(body?.maintenanceAmount ?? 0);
+    const billingMonth =
+      role === 'admin' ? '' : String(body?.billingMonth ?? '').trim();
+    const status: PaymentStatus =
+      role === 'admin' ? 'Paid' : ((body?.status ?? 'Pending') as PaymentStatus);
 
-    if (!name || !flat || !username || !billingMonth) {
-      return jsonError('All member fields are required.');
+    if (!name || !username) {
+      return jsonError('Name and username are required.');
+    }
+    if (role === 'member' && (!flat || !billingMonth)) {
+      return jsonError('Flat and billing month are required for members.');
     }
     if (password.length < 8 || password.length > 128) {
       return jsonError('Password must be between 8 and 128 characters.');
     }
-    if (!Number.isFinite(maintenanceAmount) || maintenanceAmount < 0) {
+    if (role === 'member' && (!Number.isFinite(maintenanceAmount) || maintenanceAmount < 0)) {
       return jsonError('Maintenance amount must be a valid non-negative number.');
     }
-    if (!['Paid', 'Pending', 'Overdue'].includes(status)) {
+    if (role === 'member' && !['Paid', 'Pending', 'Overdue'].includes(status)) {
       return jsonError('Invalid payment status.');
     }
 
@@ -105,9 +114,9 @@ export async function POST(req: NextRequest) {
       status: PaymentStatus;
     }>(
       `INSERT INTO users (id, name, username, password_hash, role, flat, maintenance_amount, billing_month, status)
-       VALUES ($1, $2, $3, $4, 'member', $5, $6, $7, $8)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id, name, username, role, flat, maintenance_amount, billing_month, status`,
-      [id, name, username, passwordHash, flat, maintenanceAmount, billingMonth, status]
+      [id, name, username, passwordHash, role, flat, maintenanceAmount, billingMonth, status]
     );
 
     return NextResponse.json({ user: mapUserRow(inserted.rows[0]) }, { status: 201 });

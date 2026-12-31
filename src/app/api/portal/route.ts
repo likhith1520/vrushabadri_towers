@@ -6,6 +6,7 @@ import type {
   Concern,
   ConcernComment,
   ConcernStatus,
+  CorpusFund,
   Expense,
   PaymentStatus,
   PortalUser,
@@ -20,7 +21,7 @@ export async function GET() {
 
   const isAdmin = user.role === 'admin';
 
-  const [membersRes, concernsRes, expensesRes, workersRes, announcementsRes, servicesRes] =
+  const [usersRes, concernsRes, expensesRes, corpusRes, workersRes, announcementsRes, servicesRes] =
     await Promise.all([
       isAdmin
         ? query<{
@@ -34,7 +35,7 @@ export async function GET() {
             status: PaymentStatus;
           }>(
             `SELECT id, name, username, role, flat, maintenance_amount, billing_month, status
-             FROM users WHERE role = 'member' ORDER BY flat ASC, name ASC`
+             FROM users ORDER BY role ASC, flat ASC, name ASC`
           )
         : Promise.resolve({ rows: [] }),
       query<{
@@ -57,17 +58,20 @@ export async function GET() {
              FROM concerns WHERE user_id = $1 ORDER BY created_ts DESC`,
         isAdmin ? [] : [user.id]
       ),
-      isAdmin
-        ? query<{
-            id: string;
-            month: string;
-            category: string;
-            description: string;
-            amount: number;
-          }>(
-            `SELECT id, month, category, description, amount FROM expenses ORDER BY created_at DESC`
-          )
-        : Promise.resolve({ rows: [] }),
+      query<{
+        id: string;
+        month: string;
+        category: string;
+        description: string;
+        amount: number;
+      }>(
+        `SELECT id, month, category, description, amount FROM expenses ORDER BY created_at DESC`
+      ),
+      query<{
+        amount: number;
+        note: string;
+        updated_at: string;
+      }>(`SELECT amount, note, updated_at FROM corpus_fund WHERE id = 'main' LIMIT 1`),
       query<Worker>(`SELECT id, name, role, phone FROM workers ORDER BY created_at ASC`),
       query<Announcement>(
         `SELECT id, title, message, date FROM announcements ORDER BY created_at DESC`
@@ -103,7 +107,7 @@ export async function GET() {
     }
   }
 
-  const members: PortalUser[] = membersRes.rows.map((r) => ({
+  const allUsers: PortalUser[] = usersRes.rows.map((r) => ({
     id: r.id,
     name: r.name,
     username: r.username,
@@ -113,6 +117,9 @@ export async function GET() {
     billingMonth: r.billing_month,
     status: r.status,
   }));
+
+  const members = allUsers.filter((u) => u.role === 'member');
+  const admins = allUsers.filter((u) => u.role === 'admin');
 
   const concerns: Concern[] = concernsRes.rows.map((r) => ({
     id: r.id,
@@ -137,6 +144,19 @@ export async function GET() {
     amount: Number(r.amount),
   }));
 
+  const corpusRow = corpusRes.rows[0];
+  const corpusFund: CorpusFund = corpusRow
+    ? {
+        amount: Number(corpusRow.amount),
+        note: corpusRow.note,
+        updatedAt: corpusRow.updated_at,
+      }
+    : {
+        amount: 0,
+        note: '',
+        updatedAt: new Date().toISOString().slice(0, 10),
+      };
+
   const services: ServiceSchedule[] = servicesRes.rows.map((r) => ({
     id: r.id,
     title: r.title,
@@ -147,8 +167,10 @@ export async function GET() {
   return NextResponse.json({
     user,
     members,
+    admins,
     concerns,
     expenses,
+    corpusFund,
     workers: workersRes.rows,
     announcements: announcementsRes.rows,
     services,
