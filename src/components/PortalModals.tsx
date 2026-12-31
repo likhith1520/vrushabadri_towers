@@ -115,7 +115,7 @@ export function RequestModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">Submit Private Concern</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
@@ -397,7 +397,7 @@ export function MemberModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">
             {editingMember
@@ -522,11 +522,13 @@ export function MemberModal({
 export function MaintenanceModal({
   open,
   editingRecord,
+  defaultFlat,
   onClose,
   onSave,
 }: {
   open: boolean;
   editingRecord: MaintenanceRecord | null;
+  defaultFlat?: string;
   onClose: () => void;
   onSave: (payload: {
     id?: string;
@@ -536,7 +538,7 @@ export function MaintenanceModal({
     status: PaymentStatus;
   }) => Promise<void>;
 }) {
-  const [flat, setFlat] = useState<string>(FLAT_OPTIONS[0]);
+  const [flat, setFlat] = useState<string>(defaultFlat || FLAT_OPTIONS[0]);
   const [billingMonth, setBillingMonth] = useState('2026-12');
   const [amount, setAmount] = useState('3500');
   const [status, setStatus] = useState<PaymentStatus>('Paid');
@@ -550,12 +552,12 @@ export function MaintenanceModal({
       setAmount(String(editingRecord.amount));
       setStatus(editingRecord.status);
     } else {
-      setFlat(FLAT_OPTIONS[0]);
+      setFlat(defaultFlat || FLAT_OPTIONS[0]);
       setBillingMonth(new Date().toISOString().slice(0, 7));
       setAmount('3500');
       setStatus('Paid');
     }
-  }, [open, editingRecord]);
+  }, [open, editingRecord, defaultFlat]);
 
   if (!open) return null;
 
@@ -577,7 +579,7 @@ export function MaintenanceModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">
             {editingRecord ? 'Edit Monthly Maintenance' : 'Add Monthly Maintenance'}
@@ -697,7 +699,7 @@ export function PasswordModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">Reset Name &amp; Password</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
@@ -795,7 +797,7 @@ export function ChangePasswordModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">Reset Your Password</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
@@ -910,7 +912,7 @@ export function ExpenseModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">Add Monthly Expenditure</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
@@ -1022,7 +1024,7 @@ export function WorkerModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">Add Worker Contact</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
@@ -1120,7 +1122,7 @@ export function AnnouncementModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">
             {editing ? 'Edit Announcement' : 'Add Announcement'}
@@ -1220,7 +1222,7 @@ export function ServiceModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">
             {editing ? 'Edit Service Schedule' : 'Add Service Schedule'}
@@ -1322,7 +1324,7 @@ export function CorpusFundModal({
 
   return (
     <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">Manage Corpus Fund</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
@@ -1369,6 +1371,117 @@ export function CorpusFundModal({
               className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Saving...' : 'Update Corpus Fund'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 10. EXPORT EXCEL BY YEAR & MONTH MODAL */
+const MONTH_OPTIONS = [
+  { value: '01', label: 'January' },
+  { value: '02', label: 'February' },
+  { value: '03', label: 'March' },
+  { value: '04', label: 'April' },
+  { value: '05', label: 'May' },
+  { value: '06', label: 'June' },
+  { value: '07', label: 'July' },
+  { value: '08', label: 'August' },
+  { value: '09', label: 'September' },
+  { value: '10', label: 'October' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'December' },
+];
+
+export function ExportExcelModal({
+  open,
+  onClose,
+  onExport,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onExport: (year: string, month: string) => void;
+}) {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+  const yearOptions = Array.from({ length: 7 }, (_, i) => String(currentYear - 3 + i));
+
+  const [year, setYear] = useState(String(currentYear));
+  const [month, setMonth] = useState(currentMonth);
+
+  useEffect(() => {
+    if (open) {
+      setYear(String(currentYear));
+      setMonth(currentMonth);
+    }
+  }, [open, currentYear, currentMonth]);
+
+  if (!open) return null;
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    onExport(year, month);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Export Monthly Excel</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <p className="text-xs text-slate-500">
+            Select the Year and Month to download maintenance, expenditures, and concerns for that month.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Year</label>
+              <select
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                {yearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Month</label>
+              <select
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                {MONTH_OPTIONS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+            >
+              Download .xlsx
             </button>
           </div>
         </form>
