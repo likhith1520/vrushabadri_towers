@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { hashPassword } from '@/lib/password';
-import { jsonError, requireAdmin, requireAuth, verifySameOrigin } from '@/lib/api-helpers';
+import { jsonError, requireAdmin, verifySameOrigin } from '@/lib/api-helpers';
 import type { PaymentStatus, UserRole } from '@/types/portal';
 
 export async function PATCH(
@@ -11,14 +11,10 @@ export async function PATCH(
   const originError = verifySameOrigin(req);
   if (originError) return originError;
 
-  const { user, error } = await requireAuth();
+  const { user, error } = await requireAdmin();
   if (error) return error;
 
   const { id } = await context.params;
-
-  if (user.role !== 'admin' && user.id !== id) {
-    return jsonError('Forbidden', 403);
-  }
 
   try {
     const body = await req.json();

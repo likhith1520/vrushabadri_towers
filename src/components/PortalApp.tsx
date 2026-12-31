@@ -232,8 +232,16 @@ export function PortalApp() {
           value: formatINR(data.corpusFund.amount),
           sub: data.corpusFund.note || `Updated ${data.corpusFund.updatedAt}`,
         },
+        { label: 'Monthly Expenditures', value: formatINR(totalExpenses), sub: '' },
         { label: 'Your Open Concerns', value: String(openConcernsCount), sub: '' },
       ];
+
+  function scrollToSection(sectionId: string) {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -241,27 +249,43 @@ export function PortalApp() {
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-teal-600 text-white flex items-center justify-center font-bold text-sm">
-              VT
-            </div>
+            <img
+              src="/apartment-logo.svg"
+              alt="Vrushabadri Towers Logo"
+              className="w-9 h-9 rounded-lg"
+            />
             <div>
               <span className="font-bold text-slate-900 text-sm sm:text-base tracking-tight">
                 VRUSHABADRI TOWERS
               </span>
               <span className="ml-2 px-2 py-0.5 text-[11px] font-semibold rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-                {isAdmin ? 'ADMIN' : 'MEMBER'}
+                {isAdmin ? 'ADMIN' : 'USER'}
               </span>
             </div>
           </div>
 
           <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600">
-            <a href="#overviewSection" className="hover:text-teal-700">Overview</a>
-            <a href="#maintenanceSection" className="hover:text-teal-700">Maintenance</a>
-            <a href="#concernsSection" className="hover:text-teal-700">Concerns</a>
-            <a href="#expensesSection" className="hover:text-teal-700">Expenditures</a>
-            <a href="#workersSection" className="hover:text-teal-700">Workers</a>
-            <a href="#announcementsSection" className="hover:text-teal-700">Announcements</a>
-            <a href="#scheduleSection" className="hover:text-teal-700">Schedule</a>
+            {[
+              { id: 'overviewSection', label: 'Overview' },
+              { id: 'maintenanceSection', label: 'Maintenance' },
+              { id: 'concernsSection', label: 'Concerns' },
+              { id: 'expensesSection', label: 'Expenditures' },
+              { id: 'workersSection', label: 'Workers' },
+              { id: 'announcementsSection', label: 'Announcements' },
+              { id: 'scheduleSection', label: 'Schedule' },
+            ].map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection(item.id);
+                }}
+                className="hover:text-teal-700 cursor-pointer"
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
           <div className="flex items-center gap-2">
@@ -271,12 +295,14 @@ export function PortalApp() {
                 {isAdmin ? 'Managing Office' : `Flat ${user.flat}`}
               </div>
             </div>
-            <button
-              onClick={() => setPasswordTargetUser(user)}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-            >
-              Profile / Password
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => setPasswordTargetUser(user)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                Profile / Password
+              </button>
+            )}
             <button
               onClick={handleLogout}
               className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer"
@@ -291,7 +317,7 @@ export function PortalApp() {
         {/* Hero / Overview */}
         <section
           id="overviewSection"
-          className="bg-gradient-to-r from-slate-900 to-teal-900 text-white rounded-2xl p-6 sm:p-8 shadow-sm"
+          className="scroll-mt-20 bg-gradient-to-r from-slate-900 to-teal-900 text-white rounded-2xl p-6 sm:p-8 shadow-sm"
         >
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
@@ -331,7 +357,11 @@ export function PortalApp() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 mt-6">
+          <div
+            className={`grid grid-cols-2 gap-3.5 mt-6 ${
+              isAdmin ? 'lg:grid-cols-5' : 'md:grid-cols-3 lg:grid-cols-6'
+            }`}
+          >
             {kpiCards.map((c) => (
               <div key={c.label} className="bg-white/10 border border-white/15 rounded-xl p-4">
                 <div className="text-xs text-teal-200">{c.label}</div>
@@ -343,7 +373,7 @@ export function PortalApp() {
         </section>
 
         {/* Monthly Maintenance */}
-        <section id="maintenanceSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <section id="maintenanceSection" className="scroll-mt-20 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Monthly Maintenance</h2>
@@ -574,7 +604,7 @@ export function PortalApp() {
         )}
 
         {/* Concerns */}
-        <section id="concernsSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <section id="concernsSection" className="scroll-mt-20 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
@@ -691,7 +721,7 @@ export function PortalApp() {
         </section>
 
         {/* Monthly Expenditures (Visible to all users, managed by Admin) */}
-        <section id="expensesSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <section id="expensesSection" className="scroll-mt-20 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Monthly Expenditures</h2>
@@ -761,90 +791,91 @@ export function PortalApp() {
           </div>
         </section>
 
-        {/* Workers & Announcements */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section id="workersSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">Worker Contact Directory</h2>
-                <p className="text-xs text-slate-500">On-site maintenance staff numbers.</p>
-              </div>
-              {isAdmin && (
-                <button
-                  onClick={() => setWorkerModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  + Add Worker
-                </button>
-              )}
+        {/* Workers */}
+        <section id="workersSection" className="scroll-mt-20 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Worker Contact Directory</h2>
+              <p className="text-xs text-slate-500">On-site maintenance staff numbers.</p>
             </div>
-            <div className="space-y-2.5">
-              {data.workers.length === 0 ? (
-                <div className="text-xs text-slate-400">No workers added yet.</div>
-              ) : (
-                data.workers.map((w) => (
-                  <div
-                    key={w.id}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200"
-                  >
-                    <div>
-                      <div className="text-sm font-semibold text-slate-900">{w.name}</div>
-                      <div className="text-xs text-slate-500">{w.role}</div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <a
-                        href={`tel:${w.phone.replace(/\s+/g, '')}`}
-                        className="px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 text-xs font-semibold hover:bg-teal-100"
-                      >
-                        {w.phone}
-                      </a>
-                      {isAdmin && (
-                        <button
-                          onClick={async () => {
-                            try {
-                              await apiRequest(`/api/workers/${w.id}`, { method: 'DELETE' });
-                              await fetchPortal();
-                              showToast('Worker removed.');
-                            } catch (err) {
-                              showToast((err as Error).message);
-                            }
-                          }}
-                          className="px-2 py-1 rounded bg-rose-50 text-rose-700 text-xs cursor-pointer"
-                        >
-                          Delete
-                        </button>
-                      )}
-                    </div>
+            {isAdmin && (
+              <button
+                onClick={() => setWorkerModalOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                + Add Worker
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {data.workers.length === 0 ? (
+              <div className="text-xs text-slate-400">No workers added yet.</div>
+            ) : (
+              data.workers.map((w) => (
+                <div
+                  key={w.id}
+                  className="flex items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/60"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">{w.name}</div>
+                    <div className="text-xs text-slate-500">{w.role}</div>
                   </div>
-                ))
-              )}
-            </div>
-          </section>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`tel:${w.phone.replace(/\s+/g, '')}`}
+                      className="px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 text-xs font-semibold hover:bg-teal-100"
+                    >
+                      {w.phone}
+                    </a>
+                    {isAdmin && (
+                      <button
+                        onClick={async () => {
+                          try {
+                            await apiRequest(`/api/workers/${w.id}`, { method: 'DELETE' });
+                            await fetchPortal();
+                            showToast('Worker removed.');
+                          } catch (err) {
+                            showToast((err as Error).message);
+                          }
+                        }}
+                        className="px-2 py-1 rounded bg-rose-50 text-rose-700 text-xs cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
 
-          <section id="announcementsSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">Building Announcements</h2>
-                <p className="text-xs text-slate-500">Notices and updates for VRUSHABADRI TOWERS.</p>
-              </div>
-              {isAdmin && (
-                <button
-                  onClick={() => {
-                    setEditingAnnouncement(null);
-                    setAnnouncementModalOpen(true);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  + Add Notice
-                </button>
-              )}
+        {/* Announcements */}
+        <section id="announcementsSection" className="scroll-mt-20 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Building Announcements</h2>
+              <p className="text-xs text-slate-500">Notices and updates for VRUSHABADRI TOWERS.</p>
             </div>
-            <div className="space-y-3">
-              {data.announcements.length === 0 ? (
-                <div className="text-xs text-slate-400">No announcements.</div>
-              ) : (
-                data.announcements.map((a) => (
-                  <div key={a.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
+            {isAdmin && (
+              <button
+                onClick={() => {
+                  setEditingAnnouncement(null);
+                  setAnnouncementModalOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                + Add Notice
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {data.announcements.length === 0 ? (
+              <div className="text-xs text-slate-400">No announcements.</div>
+            ) : (
+              data.announcements.map((a) => (
+                <div key={a.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-2">
+                  <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-sm font-semibold text-slate-900">{a.title}</div>
@@ -880,14 +911,14 @@ export function PortalApp() {
                     </div>
                     <p className="text-xs text-slate-600 mt-1.5">{a.message}</p>
                   </div>
-                ))
-              )}
-            </div>
-          </section>
-        </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
 
         {/* Service & Preventative Maintenance Schedule */}
-        <section id="scheduleSection" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <section id="scheduleSection" className="scroll-mt-20 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
