@@ -1,0 +1,986 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { CONCERN_CATEGORIES } from '@/lib/format';
+import type {
+  Announcement,
+  Concern,
+  ConcernStatus,
+  PaymentStatus,
+  PortalUser,
+  ServiceSchedule,
+  Worker,
+} from '@/types/portal';
+
+/* 1. SUBMIT PRIVATE CONCERN MODAL */
+export function RequestModal({
+  open,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (payload: {
+    category: string;
+    subject: string;
+    details: string;
+    photo: string | null;
+  }) => Promise<void>;
+}) {
+  const [category, setCategory] = useState<string>(CONCERN_CATEGORIES[0]);
+  const [subject, setSubject] = useState('');
+  const [details, setDetails] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setCategory(CONCERN_CATEGORIES[0]);
+      setSubject('');
+      setDetails('');
+      setPhoto(null);
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  function handleFileChange(file: File | undefined) {
+    if (!file) {
+      setPhoto(null);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setPhoto(typeof reader.result === 'string' ? reader.result : null);
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await onSubmit({ category, subject: subject.trim(), details: details.trim(), photo });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Submit Private Concern</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Apartment Concern Category
+            </label>
+            <select
+              required
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+            >
+              {CONCERN_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
+            <input
+              type="text"
+              required
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Brief title of your concern"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Details</label>
+            <textarea
+              rows={3}
+              required
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              placeholder="Describe location, timing, or issue details..."
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Photo (Optional)</label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => handleFileChange(e.target.files?.[0])}
+              className="w-full text-xs text-slate-600"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              {submitting ? 'Submitting...' : 'Submit Concern'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 2. CONCERN SLIDE-OVER DRAWER */
+export function ConcernDrawer({
+  concern,
+  isAdmin,
+  workers,
+  onClose,
+  onUpdateStatus,
+  onAssignWorker,
+  onAddComment,
+}: {
+  concern: Concern | null;
+  isAdmin: boolean;
+  workers: Worker[];
+  onClose: () => void;
+  onUpdateStatus: (id: string, status: ConcernStatus) => Promise<void>;
+  onAssignWorker: (id: string, workerId: string) => Promise<void>;
+  onAddComment: (id: string, text: string) => Promise<void>;
+}) {
+  const [commentText, setCommentText] = useState('');
+  const [posting, setPosting] = useState(false);
+
+  if (!concern) return null;
+
+  async function handlePostComment() {
+    const trimmed = commentText.trim();
+    if (!trimmed || !concern) return;
+    setPosting(true);
+    try {
+      await onAddComment(concern.id, trimmed);
+      setCommentText('');
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex justify-end">
+      <div className="bg-white w-full max-w-md h-full p-6 overflow-y-auto shadow-2xl flex flex-col justify-between">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-teal-700">{concern.id}</span>
+            <button
+              onClick={onClose}
+              className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer"
+            >
+              &times;
+            </button>
+          </div>
+          <h3 className="text-lg font-bold text-slate-900">{concern.subject}</h3>
+          <p className="text-xs text-slate-500">
+            {concern.category} • Flat {concern.flat} • {concern.authorName} • {concern.createdAt}
+          </p>
+          <p className="text-sm text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            {concern.details}
+          </p>
+          {concern.photo && (
+            <img
+              src={concern.photo}
+              alt="Attachment"
+              className="rounded-xl border border-slate-200 max-h-56 w-full object-cover"
+            />
+          )}
+
+          {isAdmin && (
+            <div className="space-y-2.5 pt-2 border-t border-slate-200">
+              <label className="block text-xs font-semibold text-slate-600">Status</label>
+              <select
+                value={concern.status}
+                onChange={(e) => onUpdateStatus(concern.id, e.target.value as ConcernStatus)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="Open">Open</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+              <label className="block text-xs font-semibold text-slate-600">Assign Worker</label>
+              <select
+                value={concern.assignedWorkerId || ''}
+                onChange={(e) => onAssignWorker(concern.id, e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="">Unassigned</option>
+                {workers.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-slate-200 space-y-2">
+            <div className="text-xs font-semibold text-slate-600">Updates &amp; Notes</div>
+            {concern.comments.length > 0 ? (
+              concern.comments.map((cm, idx) => (
+                <div key={cm.id ?? idx} className="bg-slate-50 rounded-lg p-2.5 text-xs">
+                  <span className="font-semibold">{cm.by}:</span> {cm.text}
+                  <div className="text-[10px] text-slate-400 mt-0.5">{cm.at}</div>
+                </div>
+              ))
+            ) : (
+              <div className="text-xs text-slate-400">No updates yet.</div>
+            )}
+            <div className="flex gap-2 pt-1">
+              <input
+                type="text"
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder="Add a note..."
+                className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs"
+              />
+              <button
+                type="button"
+                disabled={posting}
+                onClick={handlePostComment}
+                className="px-3 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                Post
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-slate-200 mt-6">
+          <button
+            onClick={onClose}
+            className="w-full py-2.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 3. MEMBER MODAL */
+export function MemberModal({
+  open,
+  editingMember,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  editingMember: PortalUser | null;
+  onClose: () => void;
+  onSave: (payload: {
+    id?: string;
+    name: string;
+    flat: string;
+    username: string;
+    password?: string;
+    maintenanceAmount: number;
+    billingMonth: string;
+    status: PaymentStatus;
+  }) => Promise<void>;
+}) {
+  const [name, setName] = useState('');
+  const [flat, setFlat] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [maintenanceAmount, setMaintenanceAmount] = useState('3500');
+  const [billingMonth, setBillingMonth] = useState('2026-12');
+  const [status, setStatus] = useState<PaymentStatus>('Pending');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingMember) {
+      setName(editingMember.name);
+      setFlat(editingMember.flat);
+      setUsername(editingMember.username);
+      setPassword('');
+      setMaintenanceAmount(String(editingMember.maintenanceAmount));
+      setBillingMonth(editingMember.billingMonth || '2026-12');
+      setStatus(editingMember.status);
+    } else {
+      setName('');
+      setFlat('');
+      setUsername('');
+      setPassword('');
+      setMaintenanceAmount('3500');
+      setBillingMonth(new Date().toISOString().slice(0, 7));
+      setStatus('Paid');
+    }
+  }, [open, editingMember]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave({
+        id: editingMember?.id,
+        name: name.trim(),
+        flat: flat.trim(),
+        username: username.trim(),
+        password: editingMember ? undefined : password,
+        maintenanceAmount: Number(maintenanceAmount),
+        billingMonth,
+        status,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">
+            {editingMember ? 'Edit Member & Maintenance' : 'Add Apartment Member'}
+          </h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Flat / Apt</label>
+              <input
+                type="text"
+                required
+                value={flat}
+                onChange={(e) => setFlat(e.target.value)}
+                placeholder="e.g. A-501"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            {!editingMember && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Password (min 8 chars)
+                </label>
+                <input
+                  type="password"
+                  minLength={8}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Amount (₹)</label>
+              <input
+                type="number"
+                min={0}
+                required
+                value={maintenanceAmount}
+                onChange={(e) => setMaintenanceAmount(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Month</label>
+              <input
+                type="month"
+                required
+                value={billingMonth}
+                onChange={(e) => setBillingMonth(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as PaymentStatus)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="Paid">Paid</option>
+                <option value="Pending">Pending</option>
+                <option value="Overdue">Overdue</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              {saving ? 'Saving...' : 'Save Member'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 4. PASSWORD & NAME RESET MODAL */
+export function PasswordModal({
+  targetUser,
+  onClose,
+  onSubmit,
+}: {
+  targetUser: PortalUser | null;
+  onClose: () => void;
+  onSubmit: (id: string, name: string, password: string) => Promise<void>;
+}) {
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (targetUser) {
+      setName(targetUser.name);
+      setPassword('');
+    }
+  }, [targetUser]);
+
+  if (!targetUser) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!targetUser) return;
+    setSaving(true);
+    try {
+      await onSubmit(targetUser.id, name.trim(), password);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Reset Name &amp; Password</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Account Name</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              New Password (minimum 8 characters)
+            </label>
+            <input
+              type="password"
+              minLength={8}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              {saving ? 'Updating...' : 'Update'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 5. EXPENSE MODAL */
+export function ExpenseModal({
+  open,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (payload: {
+    month: string;
+    category: string;
+    description: string;
+    amount: number;
+  }) => Promise<void>;
+}) {
+  const [month, setMonth] = useState('2026-12');
+  const [category, setCategory] = useState('');
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMonth(new Date().toISOString().slice(0, 7));
+      setCategory('');
+      setDescription('');
+      setAmount('');
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSubmit({
+        month,
+        category: category.trim(),
+        description: description.trim(),
+        amount: Number(amount),
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Add Monthly Expenditure</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Month</label>
+              <input
+                type="month"
+                required
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <input
+                type="text"
+                required
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="e.g. Lift AMC"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Description</label>
+            <input
+              type="text"
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Vendor or bill details"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Amount (₹)</label>
+            <input
+              type="number"
+              min={1}
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+            >
+              Save Expense
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 6. WORKER MODAL */
+export function WorkerModal({
+  open,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (payload: { name: string; role: string; phone: string }) => Promise<void>;
+}) {
+  const [name, setName] = useState('');
+  const [role, setRole] = useState('');
+  const [phone, setPhone] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setName('');
+      setRole('');
+      setPhone('');
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSubmit({ name: name.trim(), role: role.trim(), phone: phone.trim() });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Add Worker Contact</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Worker Name</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Role / Trade</label>
+            <input
+              type="text"
+              required
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="e.g. Electrician, Plumber"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+            <input
+              type="tel"
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+91 98765 43210"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+            >
+              Save Worker
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 7. ANNOUNCEMENT MODAL */
+export function AnnouncementModal({
+  open,
+  editing,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  editing: Announcement | null;
+  onClose: () => void;
+  onSubmit: (payload: { id?: string; title: string; message: string }) => Promise<void>;
+}) {
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setTitle(editing?.title ?? '');
+    setMessage(editing?.message ?? '');
+  }, [open, editing]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSubmit({ id: editing?.id, title: title.trim(), message: message.trim() });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">
+            {editing ? 'Edit Announcement' : 'Add Announcement'}
+          </h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Title</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Message</label>
+            <textarea
+              rows={3}
+              required
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+            >
+              Save Notice
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 8. SERVICE SCHEDULE MODAL */
+export function ServiceModal({
+  open,
+  editing,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  editing: ServiceSchedule | null;
+  onClose: () => void;
+  onSubmit: (payload: {
+    id?: string;
+    title: string;
+    frequency: string;
+    nextDate: string;
+  }) => Promise<void>;
+}) {
+  const [title, setTitle] = useState('');
+  const [frequency, setFrequency] = useState('');
+  const [nextDate, setNextDate] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setTitle(editing?.title ?? '');
+    setFrequency(editing?.frequency ?? '');
+    setNextDate(editing?.nextDate ?? '');
+  }, [open, editing]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSubmit({
+        id: editing?.id,
+        title: title.trim(),
+        frequency: frequency.trim(),
+        nextDate,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">
+            {editing ? 'Edit Service Schedule' : 'Add Service Schedule'}
+          </h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Service Name</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Lift AMC Inspection"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Frequency</label>
+              <input
+                type="text"
+                required
+                value={frequency}
+                onChange={(e) => setFrequency(e.target.value)}
+                placeholder="Monthly / Quarterly"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Next Date</label>
+              <input
+                type="date"
+                required
+                value={nextDate}
+                onChange={(e) => setNextDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+            >
+              Save Schedule
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
