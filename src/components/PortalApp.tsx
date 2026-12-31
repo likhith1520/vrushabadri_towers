@@ -6,6 +6,7 @@ import { CONCERN_CATEGORIES, formatINR, formatMonth } from '@/lib/format';
 import { LoginScreen } from './LoginScreen';
 import {
   AnnouncementModal,
+  ChangePasswordModal,
   ConcernDrawer,
   CorpusFundModal,
   ExpenseModal,
@@ -63,6 +64,7 @@ export function PortalApp() {
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceRecord | null>(null);
   const [corpusModalOpen, setCorpusModalOpen] = useState(false);
   const [passwordTargetUser, setPasswordTargetUser] = useState<PortalUser | null>(null);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [workerModalOpen, setWorkerModalOpen] = useState(false);
   const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
@@ -311,14 +313,12 @@ export function PortalApp() {
                 {isAdmin ? 'Managing Office' : `Flat ${user.flat}`}
               </div>
             </div>
-            {isAdmin && (
-              <button
-                onClick={() => setPasswordTargetUser(user)}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-              >
-                Profile / Password
-              </button>
-            )}
+            <button
+              onClick={() => setChangePasswordOpen(true)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+            >
+              Reset Password
+            </button>
             <button
               onClick={handleLogout}
               className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer"
@@ -380,7 +380,18 @@ export function PortalApp() {
           >
             {kpiCards.map((c) => (
               <div key={c.label} className="bg-white/10 border border-white/15 rounded-xl p-4">
-                <div className="text-xs text-teal-200">{c.label}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs text-teal-200">{c.label}</div>
+                  {isAdmin && c.label === 'Corpus Fund' && (
+                    <button
+                      type="button"
+                      onClick={() => setCorpusModalOpen(true)}
+                      className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
                 <div className="text-xl font-bold mt-1">{c.value}</div>
                 {c.sub && <div className="text-[11px] text-slate-300 mt-1 truncate">{c.sub}</div>}
               </div>
@@ -1153,6 +1164,19 @@ export function PortalApp() {
           } catch (err) {
             showToast((err as Error).message);
           }
+        }}
+      />
+
+      <ChangePasswordModal
+        open={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+        onSubmit={async (payload) => {
+          await apiRequest('/api/auth/change-password', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          setChangePasswordOpen(false);
+          showToast('Your password has been updated.');
         }}
       />
 

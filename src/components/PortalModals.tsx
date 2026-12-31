@@ -749,6 +749,118 @@ export function PasswordModal({
   );
 }
 
+/* 4B. SELF-SERVICE PASSWORD RESET MODAL (FOR ALL LOGGED-IN USERS) */
+export function ChangePasswordModal({
+  open,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (payload: { currentPassword: string; newPassword: string }) => Promise<void>;
+}) {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setError('');
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    if (newPassword !== confirmPassword) {
+      setError('New password and confirmation do not match.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSubmit({ currentPassword, newPassword });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Reset Your Password</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Current Password
+            </label>
+            <PasswordInput
+              required
+              value={currentPassword}
+              onChange={setCurrentPassword}
+              placeholder="Enter Current Password"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              New Password (minimum 8 characters)
+            </label>
+            <PasswordInput
+              minLength={8}
+              required
+              value={newPassword}
+              onChange={setNewPassword}
+              placeholder="Enter New Password"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Confirm New Password
+            </label>
+            <PasswordInput
+              minLength={8}
+              required
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              placeholder="Confirm New Password"
+            />
+          </div>
+          {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              {saving ? 'Updating...' : 'Update Password'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 /* 5. EXPENSE MODAL */
 export function ExpenseModal({
   open,
