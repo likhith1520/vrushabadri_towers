@@ -373,7 +373,7 @@ export function PortalApp() {
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex overflow-x-clip">
       {/* MOBILE SIDEBAR BACKDROP */}
       {mobileNavOpen && (
         <div
@@ -489,62 +489,87 @@ export function PortalApp() {
 
       {/* MAIN WORKSPACE */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Top Utility Header */}
-        <header className="sticky top-0 z-30 min-h-16 py-2 bg-white/90 backdrop-blur border-b border-slate-200/80 px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
-              aria-label="Open navigation"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <h1 className="text-xs sm:text-base font-bold text-slate-900 tracking-tight truncate">
-                VRUSHABADRI TOWERS
-              </h1>
-              <p className="text-[11px] text-slate-500 hidden sm:block">
-                {isAdmin
-                  ? 'Admin Operations & Building Ledger'
-                  : `Resident Portal • Flat ${user.flat}`}
-              </p>
+        {/* Top Utility Header (Sticky on both Mobile & Desktop) */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80 px-3 sm:px-8">
+          <div className="min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                onClick={() => setMobileNavOpen(true)}
+                className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
+                aria-label="Open navigation"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-xs sm:text-base font-bold text-slate-900 tracking-tight truncate">
+                  VRUSHABADRI TOWERS
+                </h1>
+                <p className="text-[11px] text-slate-500 hidden sm:block">
+                  {isAdmin
+                    ? 'Admin Operations & Building Ledger'
+                    : `Resident Portal • Flat ${user.flat}`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                onClick={() => setRequestModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-[11px] sm:text-xs shadow-xs shadow-teal-600/20 cursor-pointer transition whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Submit Concern</span>
+                <span className="sm:hidden">Concern</span>
+              </button>
+              {isAdmin && (
+                <>
+                  <button
+                    onClick={() => setCorpusModalOpen(true)}
+                    className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer transition whitespace-nowrap"
+                  >
+                    <Landmark className="w-3.5 h-3.5 text-teal-600" />
+                    Corpus Fund
+                  </button>
+                  <button
+                    onClick={() => setExportModalOpen(true)}
+                    className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] sm:text-xs cursor-pointer transition whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Export .xlsx</span>
+                    <span className="sm:hidden">.xlsx</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              onClick={() => setRequestModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-[11px] sm:text-xs shadow-xs shadow-teal-600/20 cursor-pointer transition whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xs:inline sm:inline">Submit Concern</span>
-              <span className="xs:hidden sm:hidden">Concern</span>
-            </button>
-            {isAdmin && (
-              <>
+          {/* Sticky Mobile Section Quick-Nav Strip */}
+          <nav className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 -mx-1 px-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeNav === item.id;
+              return (
                 <button
-                  onClick={() => setCorpusModalOpen(true)}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer transition whitespace-nowrap"
+                  key={item.id}
+                  type="button"
+                  onClick={() => scrollToSection(item.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 border transition cursor-pointer ${
+                    isActive
+                      ? 'bg-teal-600 text-white border-teal-600'
+                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                  }`}
                 >
-                  <Landmark className="w-3.5 h-3.5 text-teal-600" />
-                  Corpus Fund
+                  <Icon className="w-3 h-3" />
+                  {item.label}
                 </button>
-                <button
-                  onClick={() => setExportModalOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] sm:text-xs cursor-pointer transition whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Export .xlsx</span>
-                  <span className="sm:hidden">.xlsx</span>
-                </button>
-              </>
-            )}
-          </div>
+              );
+            })}
+          </nav>
         </header>
 
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-7 space-y-7">
           {/* Overview KPI Section */}
-          <section id="overviewSection" className="scroll-mt-20 space-y-4">
+          <section id="overviewSection" className="scroll-mt-28 lg:scroll-mt-20 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Building Overview</h2>
@@ -600,7 +625,7 @@ export function PortalApp() {
           {/* Monthly Maintenance */}
           <section
             id="maintenanceSection"
-            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6"
+            className="scroll-mt-28 lg:scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6"
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
@@ -705,7 +730,7 @@ export function PortalApp() {
           {isAdmin && (
             <section
               id="accountsSection"
-              className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
+              className="scroll-mt-28 lg:scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
                 <div>
@@ -824,7 +849,7 @@ export function PortalApp() {
           {/* Concerns */}
           <section
             id="concernsSection"
-            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
+            className="scroll-mt-28 lg:scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
           >
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
               <div>
@@ -944,7 +969,7 @@ export function PortalApp() {
           {/* Monthly Expenditures (Visible to all users, managed by Admin) */}
           <section
             id="expensesSection"
-            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
+            className="scroll-mt-28 lg:scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
               <div>
@@ -1019,7 +1044,7 @@ export function PortalApp() {
           {/* Workers */}
           <section
             id="workersSection"
-            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
+            className="scroll-mt-28 lg:scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
           >
             <div className="flex items-center justify-between gap-2 mb-4">
               <div>
@@ -1088,7 +1113,7 @@ export function PortalApp() {
           {/* Announcements */}
           <section
             id="announcementsSection"
-            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
+            className="scroll-mt-28 lg:scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
           >
             <div className="flex items-center justify-between gap-2 mb-4">
               <div>
@@ -1167,7 +1192,7 @@ export function PortalApp() {
           {/* Service & Preventative Maintenance Schedule */}
           <section
             id="scheduleSection"
-            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
+            className="scroll-mt-28 lg:scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs"
           >
             <div className="flex items-center justify-between gap-2 mb-4">
               <div>
