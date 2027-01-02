@@ -311,7 +311,7 @@ export function startMonthlyEmailCron(): void {
 
   const timezone = process.env.CRON_TIMEZONE?.trim();
   const onlyLastDay = process.env.MONTHLY_EMAIL_ONLY_LAST_DAY === 'true';
-  const useCurrentMonth = process.env.MONTHLY_EMAIL_TARGET_MONTH === 'current';
+  const targetMode = process.env.MONTHLY_EMAIL_TARGET_MONTH?.trim();
 
   global.__monthlyEmailTask = cron.schedule(
     schedule,
@@ -320,7 +320,12 @@ export function startMonthlyEmailCron(): void {
         return;
       }
       try {
-        const targetMonth = useCurrentMonth ? undefined : getPreviousMonth(new Date());
+        const targetMonth =
+          targetMode && /^\d{4}-\d{2}$/.test(targetMode)
+            ? targetMode
+            : targetMode === 'current'
+            ? undefined
+            : getPreviousMonth(new Date());
         const result = await sendMonthlySummaryEmail(targetMonth);
         console.log(
           `[Monthly Email Cron] Sent ${result.month} Excel report to ${result.sentTo.length} recipient(s).`
@@ -332,7 +337,5 @@ export function startMonthlyEmailCron(): void {
     timezone ? { timezone } : undefined
   );
 
-  console.log(
-    `[Monthly Email Cron] Scheduled (${schedule}${timezone ? ` • ${timezone}` : ''} • ${useCurrentMonth ? 'current-month' : 'previous-month'}${onlyLastDay ? ' • last-day-only' : ''}).`
-  );
+  console.log('[Monthly Email Cron] Scheduled.');
 }
