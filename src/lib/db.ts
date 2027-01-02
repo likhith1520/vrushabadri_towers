@@ -34,10 +34,15 @@ export function getPool(): Pool {
       ? { ca: caCert, rejectUnauthorized: true }
       : { rejectUnauthorized: false };
 
+    const poolMax = Number(process.env.DATABASE_POOL_MAX) || 2;
+
     global.__pgPool = new Pool({
       connectionString: parsed.toString(),
       ssl,
-      max: 10,
+      max: poolMax,
+      idleTimeoutMillis: 5000,
+      connectionTimeoutMillis: 10000,
+      allowExitOnIdle: true,
     });
   }
   return global.__pgPool;

@@ -563,9 +563,7 @@ export function PortalApp() {
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Building Overview</h2>
                 <p className="text-xs text-slate-500">
-                  {isAdmin
-                    ? 'Real-time maintenance collections, building expenditures, Corpus Fund, and active resident concerns.'
-                    : `Welcome, ${user.name}. Track your flat payments, building Corpus Fund, expenditures, and private concerns.`}
+                  Real-time maintenance collections, building expenditures, Corpus Fund, and active concerns.
                 </p>
               </div>
             </div>
