@@ -129,6 +129,25 @@ CREATE TABLE IF NOT EXISTS maintenance_records (
   status TEXT NOT NULL DEFAULT 'Paid' CHECK (status IN ('Paid', 'Pending', 'Overdue')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS event_contributions (
+  id TEXT PRIMARY KEY,
+  event_name TEXT NOT NULL,
+  flat TEXT NOT NULL,
+  contributor_name TEXT NOT NULL,
+  amount INTEGER NOT NULL DEFAULT 0,
+  date TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS event_expenses (
+  id TEXT PRIMARY KEY,
+  event_name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  amount INTEGER NOT NULL DEFAULT 0,
+  date TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
 export async function initializeDatabase(): Promise<void> {

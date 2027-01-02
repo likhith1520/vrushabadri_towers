@@ -7,6 +7,9 @@ import type {
   ConcernComment,
   ConcernStatus,
   CorpusFund,
+  EventContribution,
+  EventExpense,
+  EventName,
   Expense,
   MaintenanceRecord,
   PaymentStatus,
@@ -31,6 +34,8 @@ export async function GET() {
     workersRes,
     announcementsRes,
     servicesRes,
+    eventContribRes,
+    eventExpRes,
   ] = await Promise.all([
     isAdmin
       ? query<{
@@ -105,6 +110,21 @@ export async function GET() {
         frequency: string;
         next_date: string;
       }>(`SELECT id, title, frequency, next_date FROM services ORDER BY created_at ASC`),
+      query<{
+        id: string;
+        event_name: EventName;
+        flat: string;
+        contributor_name: string;
+        amount: number;
+        date: string;
+      }>(`SELECT id, event_name, flat, contributor_name, amount, date FROM event_contributions ORDER BY created_at DESC`),
+      query<{
+        id: string;
+        event_name: EventName;
+        description: string;
+        amount: number;
+        date: string;
+      }>(`SELECT id, event_name, description, amount, date FROM event_expenses ORDER BY created_at DESC`),
     ]);
 
   const concernIds = concernsRes.rows.map((r) => r.id);
@@ -195,6 +215,23 @@ export async function GET() {
     status: r.status,
   }));
 
+  const eventContributions: EventContribution[] = eventContribRes.rows.map((r) => ({
+    id: r.id,
+    eventName: r.event_name,
+    flat: r.flat,
+    contributorName: r.contributor_name,
+    amount: Number(r.amount),
+    date: r.date,
+  }));
+
+  const eventExpenses: EventExpense[] = eventExpRes.rows.map((r) => ({
+    id: r.id,
+    eventName: r.event_name,
+    description: r.description,
+    amount: Number(r.amount),
+    date: r.date,
+  }));
+
   return NextResponse.json({
     user,
     members,
@@ -206,5 +243,7 @@ export async function GET() {
     workers: workersRes.rows,
     announcements: announcementsRes.rows,
     services,
+    eventContributions,
+    eventExpenses,
   });
 }

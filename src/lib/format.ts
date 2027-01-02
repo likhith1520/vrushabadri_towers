@@ -13,6 +13,13 @@ export const FLAT_OPTIONS = [
   '403',
 ] as const;
 
+export const EVENT_OPTIONS = [
+  'Vinayak Chaturthi',
+  'Dusshera',
+  'New Year',
+  'Diwali',
+] as const;
+
 export const CONCERN_CATEGORIES = [
   'Common Area',
   'Water Supply',

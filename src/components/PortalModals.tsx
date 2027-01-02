@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { CONCERN_CATEGORIES, FLAT_OPTIONS } from '@/lib/format';
+import { CONCERN_CATEGORIES, EVENT_OPTIONS, FLAT_OPTIONS } from '@/lib/format';
 import type {
   Announcement,
   Concern,
   ConcernStatus,
   CorpusFund,
+  EventName,
   MaintenanceRecord,
   PaymentStatus,
   PortalUser,
@@ -1482,6 +1483,288 @@ export function ExportExcelModal({
               className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
             >
               Download .xlsx
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 11. EVENT INCOMING CONTRIBUTION MODAL */
+export function EventContributionModal({
+  open,
+  defaultEvent,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  defaultEvent: EventName;
+  onClose: () => void;
+  onSubmit: (payload: {
+    eventName: EventName;
+    flat: string;
+    contributorName: string;
+    amount: number;
+    date: string;
+  }) => Promise<void>;
+}) {
+  const [eventName, setEventName] = useState<EventName>(defaultEvent);
+  const [flat, setFlat] = useState<string>(FLAT_OPTIONS[0]);
+  const [contributorName, setContributorName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setEventName(defaultEvent);
+      setFlat(FLAT_OPTIONS[0]);
+      setContributorName('');
+      setAmount('');
+      setDate(new Date().toISOString().slice(0, 10));
+    }
+  }, [open, defaultEvent]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSubmit({
+        eventName,
+        flat,
+        contributorName: contributorName.trim(),
+        amount: Number(amount),
+        date,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Add Event Incoming Amount</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Select Event</label>
+            <select
+              required
+              value={eventName}
+              onChange={(e) => setEventName(e.target.value as EventName)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+            >
+              {EVENT_OPTIONS.map((ev) => (
+                <option key={ev} value={ev}>
+                  {ev}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Flat Number</label>
+              <select
+                required
+                value={flat}
+                onChange={(e) => setFlat(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                {FLAT_OPTIONS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+                <option value="External">External / Guest</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Name</label>
+              <input
+                type="text"
+                required
+                value={contributorName}
+                onChange={(e) => setContributorName(e.target.value)}
+                placeholder="Contributor name"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Amount Given (₹)</label>
+              <input
+                type="number"
+                min={1}
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+              <input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              {saving ? 'Saving...' : 'Save Amount'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* 12. EVENT EXPENSE MODAL */
+export function EventExpenseModal({
+  open,
+  defaultEvent,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  defaultEvent: EventName;
+  onClose: () => void;
+  onSubmit: (payload: {
+    eventName: EventName;
+    description: string;
+    amount: number;
+    date: string;
+  }) => Promise<void>;
+}) {
+  const [eventName, setEventName] = useState<EventName>(defaultEvent);
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setEventName(defaultEvent);
+      setDescription('');
+      setAmount('');
+      setDate(new Date().toISOString().slice(0, 10));
+    }
+  }, [open, defaultEvent]);
+
+  if (!open) return null;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSubmit({
+        eventName,
+        description: description.trim(),
+        amount: Number(amount),
+        date,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 drawer-backdrop flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-900">Add Event Expense</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">
+            &times;
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Select Event</label>
+            <select
+              required
+              value={eventName}
+              onChange={(e) => setEventName(e.target.value as EventName)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+            >
+              {EVENT_OPTIONS.map((ev) => (
+                <option key={ev} value={ev}>
+                  {ev}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Expense Description</label>
+            <input
+              type="text"
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. Pandal, Sound, Prasad, Decoration"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Amount (₹)</label>
+              <input
+                type="number"
+                min={1}
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+              <input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              {saving ? 'Saving...' : 'Save Expense'}
             </button>
           </div>
         </form>

@@ -20,6 +20,7 @@ import {
   Receipt,
   Scale,
   ShieldCheck,
+  Sparkles,
   Users,
   Wallet,
   Wrench,
@@ -27,15 +28,19 @@ import {
 } from 'lucide-react';
 import {
   CONCERN_CATEGORIES,
+  EVENT_OPTIONS,
   formatINR,
   formatMonth,
 } from '@/lib/format';
 import { LoginScreen } from './LoginScreen';
+import { Pagination, paginateItems } from './Pagination';
 import {
   AnnouncementModal,
   ChangePasswordModal,
   ConcernDrawer,
   CorpusFundModal,
+  EventContributionModal,
+  EventExpenseModal,
   ExpenseModal,
   ExportExcelModal,
   MaintenanceModal,
@@ -50,6 +55,9 @@ import type {
   Concern,
   ConcernStatus,
   CorpusFund,
+  EventContribution,
+  EventExpense,
+  EventName,
   Expense,
   MaintenanceRecord,
   PaymentStatus,
@@ -70,6 +78,8 @@ interface PortalData {
   workers: Worker[];
   announcements: Announcement[];
   services: ServiceSchedule[];
+  eventContributions: EventContribution[];
+  eventExpenses: EventExpense[];
 }
 
 export function PortalApp() {
@@ -78,6 +88,19 @@ export function PortalApp() {
   const [toast, setToast] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeNav, setActiveNav] = useState('overviewSection');
+
+  // Maintenance & Event filters + pagination
+  const [maintMonthFilter, setMaintMonthFilter] = useState('');
+  const [selectedEvent, setSelectedEvent] = useState<EventName>(EVENT_OPTIONS[0]);
+  const [maintPage, setMaintPage] = useState(1);
+  const [accountsPage, setAccountsPage] = useState(1);
+  const [eventContribPage, setEventContribPage] = useState(1);
+  const [eventExpPage, setEventExpPage] = useState(1);
+  const [concernsPage, setConcernsPage] = useState(1);
+  const [expensesPage, setExpensesPage] = useState(1);
+  const [workersPage, setWorkersPage] = useState(1);
+  const [announcementsPage, setAnnouncementsPage] = useState(1);
+  const [servicesPage, setServicesPage] = useState(1);
 
   // Concern filters
   const [concernSearch, setConcernSearch] = useState('');
@@ -102,6 +125,8 @@ export function PortalApp() {
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<ServiceSchedule | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [eventContribModalOpen, setEventContribModalOpen] = useState(false);
+  const [eventExpenseModalOpen, setEventExpenseModalOpen] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -176,6 +201,22 @@ export function PortalApp() {
       return true;
     });
   }, [data, concernSearch, concernCategoryFilter, concernStatusFilter]);
+
+  const filteredMaintenance = useMemo(() => {
+    if (!data) return [];
+    if (!maintMonthFilter) return data.maintenanceRecords;
+    return data.maintenanceRecords.filter((r) => r.billingMonth === maintMonthFilter);
+  }, [data, maintMonthFilter]);
+
+  const filteredEventContributions = useMemo(() => {
+    if (!data) return [];
+    return data.eventContributions.filter((c) => c.eventName === selectedEvent);
+  }, [data, selectedEvent]);
+
+  const filteredEventExpenses = useMemo(() => {
+    if (!data) return [];
+    return data.eventExpenses.filter((e) => e.eventName === selectedEvent);
+  }, [data, selectedEvent]);
 
   function exportToExcel(year: string, month: string) {
     if (!data || !isAdmin) return;
@@ -276,6 +317,7 @@ export function PortalApp() {
       badge: openConcernsCount > 0 ? openConcernsCount : undefined,
     },
     { id: 'expensesSection', label: 'Expenditures', icon: Receipt },
+    { id: 'eventsSection', label: 'Festival Events', icon: Sparkles },
     { id: 'workersSection', label: 'Workers', icon: Wrench },
     { id: 'announcementsSection', label: 'Announcements', icon: Megaphone },
     { id: 'scheduleSection', label: 'Schedule', icon: CalendarClock },
@@ -371,6 +413,21 @@ export function PortalApp() {
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+  const { pagedItems: pagedMaintenance } = paginateItems(filteredMaintenance, maintPage, 8);
+  const allAccounts = [...data.admins, ...data.members];
+  const { pagedItems: pagedAccounts } = paginateItems(allAccounts, accountsPage, 8);
+  const { pagedItems: pagedEventContribs } = paginateItems(filteredEventContributions, eventContribPage, 6);
+  const { pagedItems: pagedEventExpenses } = paginateItems(filteredEventExpenses, eventExpPage, 6);
+  const { pagedItems: pagedConcerns } = paginateItems(filteredConcerns, concernsPage, 6);
+  const { pagedItems: pagedExpenses } = paginateItems(data.expenses, expensesPage, 8);
+  const { pagedItems: pagedWorkers } = paginateItems(data.workers, workersPage, 6);
+  const { pagedItems: pagedAnnouncements } = paginateItems(data.announcements, announcementsPage, 6);
+  const { pagedItems: pagedServices } = paginateItems(data.services, servicesPage, 6);
+
+  const eventTotalIncoming = filteredEventContributions.reduce((s, c) => s + Number(c.amount || 0), 0);
+  const eventTotalExpenses = filteredEventExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const eventNetBalance = eventTotalIncoming - eventTotalExpenses;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex overflow-x-clip">
@@ -602,29 +659,53 @@ export function PortalApp() {
           {/* Monthly Maintenance */}
           <section
             id="maintenanceSection"
-            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6"
+            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-5"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Monthly Maintenance</h2>
                 <p className="text-xs text-slate-500">
                   {isAdmin
-                    ? 'Record and manage monthly maintenance payments by flat.'
+                    ? 'Record and manage monthly maintenance payments by flat and month.'
                     : `Your monthly maintenance payment history for Flat ${user.flat}.`}
                 </p>
               </div>
-              {isAdmin && (
-                <button
-                  onClick={() => {
-                    setEditingMaintenance(null);
-                    setMaintenanceModalOpen(true);
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="month"
+                  value={maintMonthFilter}
+                  onChange={(e) => {
+                    setMaintMonthFilter(e.target.value);
+                    setMaintPage(1);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer transition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Maintenance
-                </button>
-              )}
+                  aria-label="Filter maintenance by month"
+                  className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+                {maintMonthFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMaintMonthFilter('');
+                      setMaintPage(1);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 cursor-pointer"
+                  >
+                    All Months
+                  </button>
+                )}
+                {isAdmin && (
+                  <button
+                    onClick={() => {
+                      setEditingMaintenance(null);
+                      setMaintenanceModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Maintenance
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Maintenance Ledger Table */}
@@ -640,16 +721,18 @@ export function PortalApp() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.maintenanceRecords.length === 0 ? (
+                  {pagedMaintenance.length === 0 ? (
                     <tr>
                       <td colSpan={isAdmin ? 5 : 4} className="py-8 text-center text-slate-400 text-xs">
-                        {isAdmin
-                          ? 'No maintenance payments recorded yet. Click "+ Add Maintenance" or a flat tile above.'
+                        {maintMonthFilter
+                          ? `No maintenance records for ${formatMonth(maintMonthFilter)}.`
+                          : isAdmin
+                          ? 'No maintenance payments recorded yet. Click "+ Add Maintenance" to add one.'
                           : `No maintenance payments recorded for Flat ${user.flat} yet.`}
                       </td>
                     </tr>
                   ) : (
-                    data.maintenanceRecords.map((r) => {
+                    pagedMaintenance.map((r) => {
                       const badge =
                         r.status === 'Paid'
                           ? 'bg-emerald-100 text-emerald-800'
@@ -701,6 +784,12 @@ export function PortalApp() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              totalItems={filteredMaintenance.length}
+              pageSize={8}
+              currentPage={maintPage}
+              onPageChange={setMaintPage}
+            />
           </section>
 
           {/* User & Admin Accounts (Admin only) */}
@@ -753,7 +842,7 @@ export function PortalApp() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {[...data.admins, ...data.members].map((acc) => {
+                    {pagedAccounts.map((acc) => {
                       const isSelf = acc.id === user.id;
                       const isAccAdmin = acc.role === 'admin';
                       return (
@@ -820,6 +909,12 @@ export function PortalApp() {
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                totalItems={allAccounts.length}
+                pageSize={8}
+                currentPage={accountsPage}
+                onPageChange={setAccountsPage}
+              />
             </section>
           )}
 
@@ -843,13 +938,19 @@ export function PortalApp() {
                 <input
                   type="text"
                   value={concernSearch}
-                  onChange={(e) => setConcernSearch(e.target.value)}
+                  onChange={(e) => {
+                    setConcernSearch(e.target.value);
+                    setConcernsPage(1);
+                  }}
                   placeholder="Search ticket, flat, issue..."
                   className="px-3 py-2 rounded-xl border border-slate-300 text-xs w-48 focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
                 <select
                   value={concernCategoryFilter}
-                  onChange={(e) => setConcernCategoryFilter(e.target.value)}
+                  onChange={(e) => {
+                    setConcernCategoryFilter(e.target.value);
+                    setConcernsPage(1);
+                  }}
                   className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                 >
                   <option value="All">All Apartment Categories</option>
@@ -861,7 +962,10 @@ export function PortalApp() {
                 </select>
                 <select
                   value={concernStatusFilter}
-                  onChange={(e) => setConcernStatusFilter(e.target.value)}
+                  onChange={(e) => {
+                    setConcernStatusFilter(e.target.value);
+                    setConcernsPage(1);
+                  }}
                   className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                 >
                   <option value="All">All Statuses</option>
@@ -873,12 +977,12 @@ export function PortalApp() {
             </div>
 
             <div className="space-y-3">
-              {filteredConcerns.length === 0 ? (
+              {pagedConcerns.length === 0 ? (
                 <div className="text-sm text-slate-500 py-8 text-center border border-dashed border-slate-200 rounded-xl">
                   No concerns match your filter.
                 </div>
               ) : (
-                filteredConcerns.map((c) => {
+                pagedConcerns.map((c) => {
                   const badge =
                     c.status === 'Resolved'
                       ? 'bg-emerald-100 text-emerald-800'
@@ -941,6 +1045,12 @@ export function PortalApp() {
                 })
               )}
             </div>
+            <Pagination
+              totalItems={filteredConcerns.length}
+              pageSize={6}
+              currentPage={concernsPage}
+              onPageChange={setConcernsPage}
+            />
           </section>
 
           {/* Monthly Expenditures (Visible to all users, managed by Admin) */}
@@ -979,14 +1089,14 @@ export function PortalApp() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.expenses.length === 0 ? (
+                  {pagedExpenses.length === 0 ? (
                     <tr>
                       <td colSpan={isAdmin ? 5 : 4} className="py-8 text-center text-slate-400 text-xs">
                         No expenditures recorded.
                       </td>
                     </tr>
                   ) : (
-                    data.expenses.map((e) => (
+                    pagedExpenses.map((e) => (
                       <tr key={e.id} className="hover:bg-slate-50/60 transition">
                         <td className="py-3 px-4">{formatMonth(e.month)}</td>
                         <td className="py-3 px-4 font-medium">{e.category}</td>
@@ -1016,6 +1126,202 @@ export function PortalApp() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              totalItems={data.expenses.length}
+              pageSize={8}
+              currentPage={expensesPage}
+              onPageChange={setExpensesPage}
+            />
+          </section>
+
+          {/* Festival & External Events (Incoming Amounts & Expenses) */}
+          <section
+            id="eventsSection"
+            className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-5"
+          >
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Festival &amp; External Events</h2>
+                <p className="text-xs text-slate-500">
+                  Select an event to view incoming contributions, expenses, and net event balance.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedEvent}
+                  onChange={(e) => {
+                    setSelectedEvent(e.target.value as EventName);
+                    setEventContribPage(1);
+                    setEventExpPage(1);
+                  }}
+                  aria-label="Select festival event"
+                  className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  {EVENT_OPTIONS.map((ev) => (
+                    <option key={ev} value={ev}>
+                      {ev}
+                    </option>
+                  ))}
+                </select>
+                {isAdmin && (
+                  <>
+                    <button
+                      onClick={() => setEventContribModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Incoming Amount
+                    </button>
+                    <button
+                      onClick={() => setEventExpenseModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Event Expense
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Selected Event Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/50">
+                <div className="text-xs font-medium text-emerald-700">{selectedEvent} • Total Incoming</div>
+                <div className="text-xl font-bold text-emerald-950 mt-1">{formatINR(eventTotalIncoming)}</div>
+              </div>
+              <div className="p-4 rounded-xl border border-amber-200/80 bg-amber-50/50">
+                <div className="text-xs font-medium text-amber-700">{selectedEvent} • Total Expenses</div>
+                <div className="text-xl font-bold text-amber-950 mt-1">{formatINR(eventTotalExpenses)}</div>
+              </div>
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/80">
+                <div className="text-xs font-medium text-slate-600">{selectedEvent} • Net Balance</div>
+                <div className="text-xl font-bold text-slate-900 mt-1">{formatINR(eventNetBalance)}</div>
+              </div>
+            </div>
+
+            {/* Event Incoming & Expenses Tables */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Incoming Contributions ({selectedEvent})
+                </h3>
+                <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/80">
+                        <th className="py-2.5 px-3">Flat</th>
+                        <th className="py-2.5 px-3">Name</th>
+                        <th className="py-2.5 px-3">Amount Given</th>
+                        <th className="py-2.5 px-3">Date</th>
+                        {isAdmin && <th className="py-2.5 px-3 text-right">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pagedEventContribs.length === 0 ? (
+                        <tr>
+                          <td colSpan={isAdmin ? 5 : 4} className="py-6 text-center text-slate-400 text-xs">
+                            No incoming contributions recorded for {selectedEvent}.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedEventContribs.map((c) => (
+                          <tr key={c.id} className="hover:bg-slate-50/60 transition">
+                            <td className="py-2.5 px-3 font-semibold">{c.flat}</td>
+                            <td className="py-2.5 px-3">{c.contributorName}</td>
+                            <td className="py-2.5 px-3 font-semibold text-emerald-700">{formatINR(c.amount)}</td>
+                            <td className="py-2.5 px-3 text-xs text-slate-500">{c.date}</td>
+                            {isAdmin && (
+                              <td className="py-2.5 px-3 text-right">
+                                <button
+                                  onClick={async () => {
+                                    try {
+                                      await apiRequest(`/api/events/contributions/${c.id}`, { method: 'DELETE' });
+                                      await fetchPortal();
+                                      showToast('Contribution removed.');
+                                    } catch (err) {
+                                      showToast((err as Error).message);
+                                    }
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  totalItems={filteredEventContributions.length}
+                  pageSize={6}
+                  currentPage={eventContribPage}
+                  onPageChange={setEventContribPage}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Event Expenses ({selectedEvent})
+                </h3>
+                <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/80">
+                        <th className="py-2.5 px-3">Description</th>
+                        <th className="py-2.5 px-3">Amount</th>
+                        <th className="py-2.5 px-3">Date</th>
+                        {isAdmin && <th className="py-2.5 px-3 text-right">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pagedEventExpenses.length === 0 ? (
+                        <tr>
+                          <td colSpan={isAdmin ? 4 : 3} className="py-6 text-center text-slate-400 text-xs">
+                            No expenses recorded for {selectedEvent}.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedEventExpenses.map((e) => (
+                          <tr key={e.id} className="hover:bg-slate-50/60 transition">
+                            <td className="py-2.5 px-3 text-slate-700">{e.description}</td>
+                            <td className="py-2.5 px-3 font-semibold text-amber-700">{formatINR(e.amount)}</td>
+                            <td className="py-2.5 px-3 text-xs text-slate-500">{e.date}</td>
+                            {isAdmin && (
+                              <td className="py-2.5 px-3 text-right">
+                                <button
+                                  onClick={async () => {
+                                    try {
+                                      await apiRequest(`/api/events/expenses/${e.id}`, { method: 'DELETE' });
+                                      await fetchPortal();
+                                      showToast('Event expense removed.');
+                                    } catch (err) {
+                                      showToast((err as Error).message);
+                                    }
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  totalItems={filteredEventExpenses.length}
+                  pageSize={6}
+                  currentPage={eventExpPage}
+                  onPageChange={setEventExpPage}
+                />
+              </div>
+            </div>
           </section>
 
           {/* Workers */}
@@ -1039,10 +1345,10 @@ export function PortalApp() {
               )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {data.workers.length === 0 ? (
+              {pagedWorkers.length === 0 ? (
                 <div className="text-xs text-slate-400">No workers added yet.</div>
               ) : (
-                data.workers.map((w) => (
+                pagedWorkers.map((w) => (
                   <div
                     key={w.id}
                     className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/50"
@@ -1085,6 +1391,14 @@ export function PortalApp() {
                 ))
               )}
             </div>
+            <div className="mt-4">
+              <Pagination
+                totalItems={data.workers.length}
+                pageSize={6}
+                currentPage={workersPage}
+                onPageChange={setWorkersPage}
+              />
+            </div>
           </section>
 
           {/* Announcements */}
@@ -1111,10 +1425,10 @@ export function PortalApp() {
               )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {data.announcements.length === 0 ? (
+              {pagedAnnouncements.length === 0 ? (
                 <div className="text-xs text-slate-400">No announcements.</div>
               ) : (
-                data.announcements.map((a) => (
+                pagedAnnouncements.map((a) => (
                   <div
                     key={a.id}
                     className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-2"
@@ -1164,6 +1478,14 @@ export function PortalApp() {
                 ))
               )}
             </div>
+            <div className="mt-4">
+              <Pagination
+                totalItems={data.workers.length}
+                pageSize={6}
+                currentPage={workersPage}
+                onPageChange={setWorkersPage}
+              />
+            </div>
           </section>
 
           {/* Service & Preventative Maintenance Schedule */}
@@ -1192,10 +1514,10 @@ export function PortalApp() {
               )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {data.services.length === 0 ? (
+              {pagedServices.length === 0 ? (
                 <div className="text-xs text-slate-400">No schedules configured.</div>
               ) : (
-                data.services.map((s) => (
+                pagedServices.map((s) => (
                   <div
                     key={s.id}
                     className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-3"
@@ -1241,6 +1563,14 @@ export function PortalApp() {
                   </div>
                 ))
               )}
+            </div>
+            <div className="mt-4">
+              <Pagination
+                totalItems={data.workers.length}
+                pageSize={6}
+                currentPage={workersPage}
+                onPageChange={setWorkersPage}
+              />
             </div>
           </section>
         </main>
@@ -1531,6 +1861,46 @@ export function PortalApp() {
         open={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
         onExport={exportToExcel}
+      />
+
+      <EventContributionModal
+        open={eventContribModalOpen}
+        defaultEvent={selectedEvent}
+        onClose={() => setEventContribModalOpen(false)}
+        onSubmit={async (payload) => {
+          try {
+            await apiRequest('/api/events/contributions', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            setSelectedEvent(payload.eventName);
+            setEventContribModalOpen(false);
+            await fetchPortal();
+            showToast(`Added incoming amount for ${payload.eventName}.`);
+          } catch (err) {
+            showToast((err as Error).message);
+          }
+        }}
+      />
+
+      <EventExpenseModal
+        open={eventExpenseModalOpen}
+        defaultEvent={selectedEvent}
+        onClose={() => setEventExpenseModalOpen(false)}
+        onSubmit={async (payload) => {
+          try {
+            await apiRequest('/api/events/expenses', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            setSelectedEvent(payload.eventName);
+            setEventExpenseModalOpen(false);
+            await fetchPortal();
+            showToast(`Added expense for ${payload.eventName}.`);
+          } catch (err) {
+            showToast((err as Error).message);
+          }
+        }}
       />
 
       {/* TOAST */}

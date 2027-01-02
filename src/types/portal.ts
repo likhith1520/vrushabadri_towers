@@ -77,3 +77,22 @@ export interface MaintenanceRecord {
   amount: number;
   status: PaymentStatus;
 }
+
+export type EventName = 'Vinayak Chaturthi' | 'Dusshera' | 'New Year' | 'Diwali';
+
+export interface EventContribution {
+  id: string;
+  eventName: EventName;
+  flat: string;
+  contributorName: string;
+  amount: number;
+  date: string;
+}
+
+export interface EventExpense {
+  id: string;
+  eventName: EventName;
+  description: string;
+  amount: number;
+  date: string;
+}
