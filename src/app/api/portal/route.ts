@@ -59,12 +59,8 @@ export async function GET() {
       amount: number;
       status: PaymentStatus;
     }>(
-      isAdmin
-        ? `SELECT id, flat, billing_month, amount, status
-           FROM maintenance_records ORDER BY billing_month DESC, flat ASC, created_at DESC`
-        : `SELECT id, flat, billing_month, amount, status
-           FROM maintenance_records WHERE flat = $1 ORDER BY billing_month DESC, created_at DESC`,
-      isAdmin ? [] : [user.flat]
+      `SELECT id, flat, billing_month, amount, status
+       FROM maintenance_records ORDER BY billing_month DESC, flat ASC, created_at DESC`
     ),
       query<{
         id: string;

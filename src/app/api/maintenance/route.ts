@@ -7,10 +7,9 @@ import type { MaintenanceRecord, PaymentStatus } from '@/types/portal';
 const ALLOWED_FLATS = new Set<string>(FLAT_OPTIONS);
 
 export async function GET() {
-  const { user, error } = await requireAuth();
+  const { error } = await requireAuth();
   if (error) return error;
 
-  const isAdmin = user.role === 'admin';
   const res = await query<{
     id: string;
     flat: string;
@@ -18,15 +17,9 @@ export async function GET() {
     amount: number;
     status: PaymentStatus;
   }>(
-    isAdmin
-      ? `SELECT id, flat, billing_month, amount, status
-         FROM maintenance_records
-         ORDER BY billing_month DESC, flat ASC, created_at DESC`
-      : `SELECT id, flat, billing_month, amount, status
-         FROM maintenance_records
-         WHERE flat = $1
-         ORDER BY billing_month DESC, created_at DESC`,
-    isAdmin ? [] : [user.flat]
+    `SELECT id, flat, billing_month, amount, status
+     FROM maintenance_records
+     ORDER BY billing_month DESC, flat ASC, created_at DESC`
   );
 
   const maintenanceRecords: MaintenanceRecord[] = res.rows.map((r) => ({

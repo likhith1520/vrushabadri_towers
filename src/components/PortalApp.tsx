@@ -323,89 +323,44 @@ export function PortalApp() {
     { id: 'scheduleSection', label: 'Schedule', icon: CalendarClock },
   ];
 
-  const kpiCards = isAdmin
-    ? [
-        {
-          label: 'Collected Maintenance',
-          value: formatINR(totalCollected),
-          sub: 'Paid records',
-          icon: Wallet,
-          iconBg: 'bg-emerald-50 text-emerald-600',
-        },
-        {
-          label: 'Monthly Expenditures',
-          value: formatINR(totalExpenses),
-          sub: 'Building expenses',
-          icon: Receipt,
-          iconBg: 'bg-amber-50 text-amber-600',
-        },
-        {
-          label: 'Net Balance',
-          value: formatINR(netBalance),
-          sub: 'Collected − Expenses',
-          icon: Scale,
-          iconBg: 'bg-sky-50 text-sky-600',
-        },
-        {
-          label: 'Corpus Fund',
-          value: formatINR(data.corpusFund.amount),
-          sub: data.corpusFund.note || `Updated ${data.corpusFund.updatedAt}`,
-          icon: Landmark,
-          iconBg: 'bg-teal-50 text-teal-600',
-          editable: true,
-        },
-        {
-          label: 'Open Concerns',
-          value: String(openConcernsCount),
-          sub: 'Active tickets',
-          icon: AlertCircle,
-          iconBg: 'bg-rose-50 text-rose-600',
-        },
-      ]
-    : [
-        {
-          label: 'Latest Maintenance',
-          value: latestUserPayment ? formatINR(latestUserPayment.amount) : '₹0',
-          sub: `Flat ${user.flat}`,
-          icon: Wallet,
-          iconBg: 'bg-emerald-50 text-emerald-600',
-        },
-        {
-          label: 'Billing Month',
-          value: latestUserPayment ? formatMonth(latestUserPayment.billingMonth) : '—',
-          sub: 'Latest cycle',
-          icon: CalendarClock,
-          iconBg: 'bg-sky-50 text-sky-600',
-        },
-        {
-          label: 'Payment Status',
-          value: latestUserPayment ? latestUserPayment.status : '—',
-          sub: `Flat ${user.flat}`,
-          icon: CheckCircle2,
-          iconBg: 'bg-teal-50 text-teal-600',
-        },
-        {
-          label: 'Corpus Fund',
-          value: formatINR(data.corpusFund.amount),
-          sub: data.corpusFund.note || `Updated ${data.corpusFund.updatedAt}`,
-          icon: Landmark,
-          iconBg: 'bg-indigo-50 text-indigo-600',
-        },
-        {
-          label: 'Monthly Expenditures',
-          value: formatINR(totalExpenses),
-          sub: 'Total recorded',
-          icon: Receipt,
-          iconBg: 'bg-amber-50 text-amber-600',
-        },
-        {
-          label: 'Your Open Concerns',
-          value: String(openConcernsCount),
-          sub: 'Active tickets',
-          icon: AlertCircle,
-          iconBg: 'bg-rose-50 text-rose-600',
-        },
-      ];
+  const kpiCards = [
+    {
+      label: 'Collected Maintenance',
+      value: formatINR(totalCollected),
+      sub: 'Paid records',
+      icon: Wallet,
+      iconBg: 'bg-emerald-50 text-emerald-600',
+    },
+    {
+      label: 'Monthly Expenditures',
+      value: formatINR(totalExpenses),
+      sub: 'Building expenses',
+      icon: Receipt,
+      iconBg: 'bg-amber-50 text-amber-600',
+    },
+    {
+      label: 'Net Balance',
+      value: formatINR(netBalance),
+      sub: 'Collected − Expenses',
+      icon: Scale,
+      iconBg: 'bg-sky-50 text-sky-600',
+    },
+    {
+      label: 'Corpus Fund',
+      value: formatINR(data.corpusFund.amount),
+      sub: data.corpusFund.note || `Updated ${data.corpusFund.updatedAt}`,
+      icon: Landmark,
+      iconBg: 'bg-teal-50 text-teal-600',
+      editable: isAdmin,
+    },
+    {
+      label: isAdmin ? 'Open Concerns' : 'Your Open Concerns',
+      value: String(openConcernsCount),
+      sub: 'Active tickets',
+      icon: AlertCircle,
+      iconBg: 'bg-rose-50 text-rose-600',
+    },
+  ];
 
   const userInitials = user.name
     .split(' ')
@@ -615,11 +570,7 @@ export function PortalApp() {
               </div>
             </div>
 
-            <div
-              className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${
-                isAdmin ? 'xl:grid-cols-5' : 'xl:grid-cols-3'
-              }`}
-            >
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
               {kpiCards.map((c) => {
                 const Icon = c.icon;
                 return (
@@ -667,7 +618,7 @@ export function PortalApp() {
                 <p className="text-xs text-slate-500">
                   {isAdmin
                     ? 'Record and manage monthly maintenance payments by flat and month.'
-                    : `Your monthly maintenance payment history for Flat ${user.flat}.`}
+                    : 'Monthly maintenance payment history across all flats (Read-only).'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -728,7 +679,7 @@ export function PortalApp() {
                           ? `No maintenance records for ${formatMonth(maintMonthFilter)}.`
                           : isAdmin
                           ? 'No maintenance payments recorded yet. Click "+ Add Maintenance" to add one.'
-                          : `No maintenance payments recorded for Flat ${user.flat} yet.`}
+                          : 'No maintenance payments recorded yet.'}
                       </td>
                     </tr>
                   ) : (
